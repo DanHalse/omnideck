@@ -70,8 +70,8 @@ function createBrowserPreviewBridge(): OmniDeckBridge {
       ...createInitialRuntimeState(svc),
       mounted: svc.id === config.activeServiceId || svc.id === 'spotify',
       audible: svc.id === 'spotify',
-      badgeCount: svc.id === 'reddit' ? 3 : 0,
-      blockedRequests: svc.id === 'youtube' ? 12 : svc.id === 'reddit' ? 6 : 2,
+      badgeCount: svc.id === 'twitch' ? 2 : 0,
+      blockedRequests: svc.id === 'youtube' ? 12 : svc.id === 'twitch' ? 6 : 2,
       lastActiveAt: Date.now(),
     };
   }

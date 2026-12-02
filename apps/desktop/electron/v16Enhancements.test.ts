@@ -5,13 +5,14 @@ import { LanSyncServer } from './lanSync.js';
 import { createDefaultConfig } from '@omnideck/shared';
 
 describe('Phase 1–3 Desktop Enhancements & LAN Sync', () => {
-  it('generates syntactically valid JS for all 6 services in buildV16EnhancementsScript', () => {
-    const services = ['youtube', 'youtube-music', 'spotify', 'twitch', 'reddit', 'audible'];
+  it('generates syntactically valid JS for all 5 core services in buildV16EnhancementsScript', () => {
+    const services = ['youtube', 'youtube-music', 'spotify', 'twitch', 'audible'];
     for (const svc of services) {
       const code = buildV16EnhancementsScript(svc, {
         ...DEFAULT_POWER_UPS,
         youtubeBlockedChannels: ['SpamChannel'],
         twitchChatHighlights: ['omnideck', '@dan'],
+        ytmSmartFadeAndSilenceTrim: true,
       });
       expect(code.length).toBeGreaterThan(100);
       expect(() => new Function(code)).not.toThrow();

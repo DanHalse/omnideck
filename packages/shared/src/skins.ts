@@ -180,9 +180,9 @@ export function resolveSkinPreset(skin?: SkinPresetId, fallbackTheme?: ThemeMode
 }
 
 /**
- * Generates unified, Spicetify-inspired per-app CSS overrides so all 6 embedded apps
+ * Generates unified, Spicetify-inspired per-app CSS overrides so all 5 core embedded apps
  * share OmniDeck's chosen skin palette and fix major 2025–2026 UI regressions
- * (Audible Dark Mode, YouTube Classic Watch Layout, Reddit Apollo Depth Bars, Spotify De-Bloat).
+ * (Audible Dark Mode & Sponsored Ad Stripper, YouTube Classic Watch Layout, Spotify De-Bloat).
  */
 export function buildUnifiedSkinCss(
   serviceId: string,
@@ -431,96 +431,6 @@ export function buildUnifiedSkinCss(
       `;
     }
 
-    case 'reddit': {
-      const redditSkinCss = isDark
-        ? `
-        :root, html.theme-dark, .theme-beta.theme-dark {
-          --color-neutral-background: ${skin.canvas} !important;
-          --color-neutral-background-weak: ${skin.chrome} !important;
-          --color-neutral-background-medium: ${skin.chromeElevated} !important;
-          --color-neutral-background-strong: ${skin.canvas} !important;
-          --color-neutral-background-hover: ${skin.surfaceHover} !important;
-          --color-neutral-border-weak: ${skin.borderSubtle} !important;
-        }
-        body { background-color: ${skin.canvas} !important; }
-      `
-        : `
-        :root, html.theme-light {
-          --color-neutral-background: ${skin.canvas} !important;
-          --color-neutral-background-weak: ${skin.chrome} !important;
-        }
-      `;
-
-      const compactCss = pu.redditCompactDensity
-        ? `
-        shreddit-feed article, shreddit-post { margin-bottom: 6px !important; }
-        main.main, .subgrid-container { max-width: 1280px !important; }
-        #right-sidebar-container { opacity: 0.92; }
-        .omnideck-reddit-focus {
-          outline: 2px solid ${skin.accent} !important;
-          outline-offset: 2px !important;
-          border-radius: 10px !important;
-        }
-      `
-        : '';
-
-      const hidePromoCss = pu.redditHidePromoted
-        ? `
-        shreddit-ad-post,
-        faceplate-tracker[noun="promoted"],
-        .promotedlink,
-        [data-testid="post-container"]:has([data-adclicklocation]) {
-          display: none !important;
-        }
-      `
-        : '';
-
-      const detoxCss = pu.redditHideRecommended
-        ? `
-        /* Shreddit Detox 2.0: Hide Games on Reddit, Trending Today, Reddit Reviews promos */
-        left-nav-games-section,
-        [aria-label*="Games on Reddit" i],
-        [data-testid="games-section"],
-        shreddit-recent-pages-carousel,
-        search-dynamic-id-cache-controller [data-testid="trending-searches"] {
-          display: none !important;
-        }
-      `
-        : '';
-
-      const depthLinesCss = pu.redditColorDepthLines
-        ? `
-        /* Apollo-Style Color-Coded Comment Thread Depth Bars */
-        shreddit-comment[depth="0"] { border-left: 2px solid transparent !important; }
-        shreddit-comment[depth="1"] { border-left: 2.5px solid #60A5FA !important; padding-left: 6px !important; }
-        shreddit-comment[depth="2"] { border-left: 2.5px solid #34D399 !important; padding-left: 6px !important; }
-        shreddit-comment[depth="3"] { border-left: 2.5px solid #FBBF24 !important; padding-left: 6px !important; }
-        shreddit-comment[depth="4"] { border-left: 2.5px solid #F472B6 !important; padding-left: 6px !important; }
-        shreddit-comment[depth="5"] { border-left: 2.5px solid #A78BFA !important; padding-left: 6px !important; }
-        shreddit-comment[depth="6"] { border-left: 2.5px solid #FB923C !important; padding-left: 6px !important; }
-        /* Old Reddit depth bars */
-        .comment .child { border-left: 2px solid #60A5FA !important; padding-left: 8px !important; }
-        .comment .child .comment .child { border-left-color: #34D399 !important; }
-        .comment .child .comment .child .comment .child { border-left-color: #FBBF24 !important; }
-        .comment .child .comment .child .comment .child .comment .child { border-left-color: #F472B6 !important; }
-      `
-        : '';
-
-      return `${baseCss}
-        #get-app-button,
-        shreddit-async-loader[bundlename="xpromo_app_selector"],
-        shreddit-experience-tree [slot="get-app"],
-        [data-testid="get-app-button"] {
-          display: none !important;
-        }
-        ${redditSkinCss}
-        ${compactCss}
-        ${hidePromoCss}
-        ${detoxCss}
-        ${depthLinesCss}
-      `;
-    }
-
     case 'audible': {
       const darkAudibleCss =
         pu.audibleDarkMode && isDark
@@ -565,6 +475,9 @@ export function buildUnifiedSkinCss(
         #adbl-library-upsell,
         [data-widget*="upsell" i],
         [data-widget*="promo" i],
+        [data-widget*="sponsored" i],
+        [data-automation-id*="sponsored" i],
+        .adbl-sponsored-banner,
         .adbl-merchandising-banner {
           display: none !important;
         }

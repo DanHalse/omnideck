@@ -9,7 +9,6 @@ export type BuiltInIconKey =
   | 'twitch'
   | 'spotify'
   | 'youtube-music'
-  | 'reddit'
   | 'audible'
   | 'globe'
   | 'music'
@@ -132,21 +131,6 @@ export interface PowerUpsConfig {
   audibleHideStoreClutter: boolean;
   audibleDarkMode: boolean;
   audibleCustomSkipSec: number;
-
-  // Reddit (Modern RES)
-  redditCompactDensity: boolean;
-  redditUseOldReddit: boolean;
-  redditKeyboardNav: boolean;
-  redditCollapseAutoMod: boolean;
-  redditHidePromoted: boolean;
-  redditHideRecommended: boolean;
-  redditNextCommentButton: boolean;
-  redditHoverZoom: boolean;
-  redditUserTagger: boolean;
-  redditFilteredKeywords: string[];
-  redditColorDepthLines: boolean;
-  redditExactTimestamps: boolean;
-  redditKillVideoScroll: boolean;
 
   // Spotify
   spotifyKeepConnectAlive: boolean;
@@ -322,7 +306,7 @@ export interface AppSettings {
   appChromeMode: AppChromeMode;
   /** Inject slim native scrollbars and remove "Install Desktop App" / nag banners per service. */
   nativePolishCss: boolean;
-  /** Route cross-service links (e.g. YouTube/Spotify/Twitch links inside Reddit) straight into their native OmniDeck tab. */
+  /** Route cross-service links (e.g. YouTube/Spotify/Twitch/Audible links) straight into their native OmniDeck tab. */
   smartLinkRouting: boolean;
   /** Closing the window minimizes to system tray so background music/audiobooks keep playing. */
   minimizeToTrayOnClose: boolean;

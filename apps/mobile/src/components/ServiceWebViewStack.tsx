@@ -110,8 +110,9 @@ function isBlockedAppHijackUrl(rawUrl: string): boolean {
   if (!lower) return false;
   if (
     lower.startsWith('intent://') ||
-    lower.startsWith('reddit://') ||
     lower.startsWith('spotify://') ||
+    lower.startsWith('twitch://') ||
+    lower.startsWith('audible://') ||
     lower.startsWith('vnd.youtube://') ||
     lower.startsWith('youtube://') ||
     lower.startsWith('market://')
@@ -119,7 +120,6 @@ function isBlockedAppHijackUrl(rawUrl: string): boolean {
     return true;
   }
   return (
-    lower.includes('reddit.app.link') ||
     lower.includes('spotify.app.link') ||
     lower.includes('play.google.com/store/apps')
   );

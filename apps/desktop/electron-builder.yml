@@ -51,7 +51,7 @@ linux:
   desktop:
     entry:
       Name: OmniDeck
-      Comment: Multi-service desktop media hub for YouTube, Twitch, Spotify, YouTube Music, Reddit, and Audible
+      Comment: Multi-service desktop media hub for YouTube, Twitch, Spotify, YouTube Music, and Audible
       StartupWMClass: omnideck
   target:
     - target: AppImage

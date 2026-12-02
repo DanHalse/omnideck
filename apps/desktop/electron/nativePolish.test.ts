@@ -10,7 +10,6 @@ import { buildSetVolumeScript, READ_MEDIA_METADATA_SCRIPT } from './nativePolish
 import {
   buildAudiblePowerUpScript,
   buildDeArrowInjector,
-  buildRedditPowerUpScript,
   buildRestoreHibernateStateScript,
   buildSponsorSegmentsInjector,
   buildSpotifyPowerUpScript,
@@ -52,13 +51,6 @@ describe('injected browser scripts syntax validation', () => {
       ['buildYouTubeDislikesInjector', buildYouTubeDislikesInjector('dQw4w9WgXcQ', 12000, 340)],
       ['buildDeArrowInjector', buildDeArrowInjector('dQw4w9WgXcQ', 'Rick Astley - Never Gonna Give You Up')],
       ['buildTwitchPowerUpScript', buildTwitchPowerUpScript(DEFAULT_POWER_UPS)],
-      [
-        'buildRedditPowerUpScript',
-        buildRedditPowerUpScript({
-          ...DEFAULT_POWER_UPS,
-          redditFilteredKeywords: ['spoiler', 'r/politics'],
-        }),
-      ],
       ['buildSpotifyPowerUpScript(on)', buildSpotifyPowerUpScript(DEFAULT_POWER_UPS)],
       [
         'buildSpotifyPowerUpScript(off)',
@@ -73,22 +65,11 @@ describe('injected browser scripts syntax validation', () => {
           audibleHideStoreClutter: false,
         }),
       ],
-      [
-        'buildRedditPowerUpScript(off)',
-        buildRedditPowerUpScript({
-          ...DEFAULT_POWER_UPS,
-          redditHidePromoted: false,
-          redditHideRecommended: false,
-          redditUserTagger: false,
-          redditHoverZoom: false,
-          redditFilteredKeywords: [],
-        }),
-      ],
       ['CAPTURE_HIBERNATE_STATE_SCRIPT', CAPTURE_HIBERNATE_STATE_SCRIPT],
       ['buildRestoreHibernateStateScript', buildRestoreHibernateStateScript(120, 45)],
       ['buildSponsorSegmentsInjector', buildSponsorSegmentsInjector('abc123', [])],
       ['buildTwitchEmotesInjector', buildTwitchEmotesInjector({ KEKW: 'https://cdn.7tv.app/emote/1/1x.webp' })],
-      ['buildMobilePowerUpsScript(reddit)', buildMobilePowerUpsScript('reddit', DEFAULT_POWER_UPS)],
+      ['buildMobilePowerUpsScript(audible)', buildMobilePowerUpsScript('audible', DEFAULT_POWER_UPS)],
       ['buildMobilePowerUpsScript(spotify)', buildMobilePowerUpsScript('spotify', DEFAULT_POWER_UPS)],
       ['buildMobilePowerUpsScript(youtube)', buildMobilePowerUpsScript('youtube', DEFAULT_POWER_UPS)],
       ['buildMobilePowerUpsScript(youtube-music)', buildMobilePowerUpsScript('youtube-music', DEFAULT_POWER_UPS)],

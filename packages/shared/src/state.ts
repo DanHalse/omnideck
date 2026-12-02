@@ -1,4 +1,5 @@
 import { DEFAULT_SERVICES } from './services.js';
+import { SERVICE_ICONS } from './icons.js';
 import { DEFAULT_POWER_UPS, mergePowerUpsConfig } from './powerUps.js';
 import { isValidSkinPresetId, resolveSkinPreset } from './skins.js';
 import {
@@ -15,6 +16,7 @@ import {
 import type {
   AppSettings,
   AudioFocusMode,
+  BuiltInIconKey,
   BlockedMusicEntry,
   BookNoteEntry,
   ChromeInsets,
@@ -30,7 +32,7 @@ import type {
   WorkspacePreset,
 } from './types.js';
 
-export const APP_VERSION = '1.6.0';
+export const APP_VERSION = '1.6.1';
 export const GITHUB_REPO_OWNER = 'DanHalse';
 export const GITHUB_REPO_NAME = 'omnideck';
 export const GITHUB_RELEASES_URL = `https://github.com/${GITHUB_REPO_OWNER}/${GITHUB_REPO_NAME}/releases`;
@@ -61,7 +63,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   hardwareVideoAcceleration: true,
   powerUps: {
     ...DEFAULT_POWER_UPS,
-    redditFilteredKeywords: [...DEFAULT_POWER_UPS.redditFilteredKeywords],
     youtubeBlockedChannels: [...DEFAULT_POWER_UPS.youtubeBlockedChannels],
     twitchChatHighlights: [...DEFAULT_POWER_UPS.twitchChatHighlights],
   },
@@ -83,7 +84,7 @@ export const DEFAULT_WORKSPACES: WorkspacePreset[] = [
     serviceIds: [],
     activeServiceId: 'youtube',
     splitEnabled: false,
-    secondaryServiceId: 'reddit',
+    secondaryServiceId: 'twitch',
   },
   {
     id: 'focus-audio',
@@ -98,10 +99,10 @@ export const DEFAULT_WORKSPACES: WorkspacePreset[] = [
     id: 'watch-chat',
     name: 'Watch & Chat',
     builtIn: true,
-    serviceIds: ['youtube', 'twitch', 'reddit'],
+    serviceIds: ['youtube', 'twitch'],
     activeServiceId: 'twitch',
     splitEnabled: true,
-    secondaryServiceId: 'reddit',
+    secondaryServiceId: 'youtube',
   },
 ];
 
@@ -117,14 +118,13 @@ export function createDefaultConfig(): PersistedConfig {
     activeServiceId: DEFAULT_SERVICES[0].id,
     splitView: {
       enabled: false,
-      secondaryServiceId: 'reddit',
+      secondaryServiceId: 'twitch',
       ratio: 0.5,
     },
     settings: {
       ...DEFAULT_SETTINGS,
       powerUps: {
         ...DEFAULT_POWER_UPS,
-        redditFilteredKeywords: [...DEFAULT_POWER_UPS.redditFilteredKeywords],
         youtubeBlockedChannels: [...DEFAULT_POWER_UPS.youtubeBlockedChannels],
         twitchChatHighlights: [...DEFAULT_POWER_UPS.twitchChatHighlights],
       },
@@ -166,7 +166,7 @@ export function createInitialRuntimeState(service: ServiceDefinition): ServiceRu
 
 /**
  * Extracts a leading unread/notification count from a web app page title,
- * e.g. "(3) YouTube" or "[12] Reddit — Dive into anything".
+ * e.g. "(3) YouTube" or "[12] Twitch — Following".
  */
 export function extractBadgeCountFromTitle(title: string): number {
   if (!title) return 0;
@@ -382,6 +382,8 @@ export function mergePersistedConfig(raw: unknown): PersistedConfig {
       if (!item || typeof item !== 'object' || typeof item.id !== 'string' || !item.id.trim()) {
         continue;
       }
+      // Cleanly retire the removed built-in Reddit module when migrating older persisted configs
+      if (item.id === 'reddit') continue;
       if (seen.has(item.id)) continue;
       seen.add(item.id);
 
@@ -392,6 +394,11 @@ export function mergePersistedConfig(raw: unknown): PersistedConfig {
       } catch {
         if (!validUrl) continue;
       }
+
+      const safeIcon: BuiltInIconKey =
+        typeof item.icon === 'string' && item.icon in SERVICE_ICONS
+          ? (item.icon as BuiltInIconKey)
+          : (base?.icon ?? 'globe');
 
       hydrated.push({
         id: item.id,
@@ -406,7 +413,7 @@ export function mergePersistedConfig(raw: unknown): PersistedConfig {
           typeof item.accentColor === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(item.accentColor)
             ? item.accentColor
             : (base?.accentColor ?? '#E87A3E'),
-        icon: item.icon ?? base?.icon ?? 'globe',
+        icon: safeIcon,
         partition:
           typeof item.partition === 'string' && item.partition.trim()
             ? item.partition.trim()
@@ -509,6 +516,8 @@ export function mergePersistedConfig(raw: unknown): PersistedConfig {
       ? candidate.activeWorkspaceId
       : 'all';
 
+  const validServiceIds = new Set(services.map((s) => s.id));
+
   const pinnedFavorites: PinnedFavorite[] = Array.isArray(candidate.pinnedFavorites)
     ? candidate.pinnedFavorites
         .filter(
@@ -517,6 +526,7 @@ export function mergePersistedConfig(raw: unknown): PersistedConfig {
             typeof f === 'object' &&
             typeof f.id === 'string' &&
             typeof f.serviceId === 'string' &&
+            validServiceIds.has(f.serviceId) &&
             typeof f.title === 'string' &&
             typeof f.url === 'string' &&
             /^https?:\/\//i.test(f.url),
@@ -532,6 +542,7 @@ export function mergePersistedConfig(raw: unknown): PersistedConfig {
             typeof r === 'object' &&
             typeof r.id === 'string' &&
             typeof r.serviceId === 'string' &&
+            validServiceIds.has(r.serviceId) &&
             typeof r.title === 'string' &&
             typeof r.url === 'string' &&
             /^https?:\/\//i.test(r.url),

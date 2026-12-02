@@ -20,7 +20,7 @@ export const DEFAULT_POWER_UPS: PowerUpsConfig = {
   youtubeBlockedChannels: [],
   ytmAudioOnlyMode: false,
   ytmPlaylistQuickFilter: true,
-  ytmSmartFadeAndSilenceTrim: true,
+  ytmSmartFadeAndSilenceTrim: false,
   ytmPlaylistSorter: true,
 
   // Twitch
@@ -43,21 +43,6 @@ export const DEFAULT_POWER_UPS: PowerUpsConfig = {
   audibleHideStoreClutter: true,
   audibleDarkMode: true,
   audibleCustomSkipSec: 15,
-
-  // Reddit (Modern RES)
-  redditCompactDensity: true,
-  redditUseOldReddit: false,
-  redditKeyboardNav: true,
-  redditCollapseAutoMod: true,
-  redditHidePromoted: true,
-  redditHideRecommended: true,
-  redditNextCommentButton: true,
-  redditHoverZoom: true,
-  redditUserTagger: true,
-  redditFilteredKeywords: [],
-  redditColorDepthLines: true,
-  redditExactTimestamps: true,
-  redditKillVideoScroll: true,
 
   // Spotify
   spotifyKeepConnectAlive: true,
@@ -86,7 +71,6 @@ export function mergePowerUpsConfig(raw?: Partial<PowerUpsConfig>): PowerUpsConf
   if (!raw || typeof raw !== 'object') {
     return {
       ...DEFAULT_POWER_UPS,
-      redditFilteredKeywords: [...DEFAULT_POWER_UPS.redditFilteredKeywords],
       youtubeBlockedChannels: [...DEFAULT_POWER_UPS.youtubeBlockedChannels],
       twitchChatHighlights: [...DEFAULT_POWER_UPS.twitchChatHighlights],
     };
@@ -137,19 +121,6 @@ export function mergePowerUpsConfig(raw?: Partial<PowerUpsConfig>): PowerUpsConf
     audibleHideStoreClutter: pickBool('audibleHideStoreClutter'),
     audibleDarkMode: pickBool('audibleDarkMode'),
     audibleCustomSkipSec,
-    redditCompactDensity: pickBool('redditCompactDensity'),
-    redditUseOldReddit: pickBool('redditUseOldReddit'),
-    redditKeyboardNav: pickBool('redditKeyboardNav'),
-    redditCollapseAutoMod: pickBool('redditCollapseAutoMod'),
-    redditHidePromoted: pickBool('redditHidePromoted'),
-    redditHideRecommended: pickBool('redditHideRecommended'),
-    redditNextCommentButton: pickBool('redditNextCommentButton'),
-    redditHoverZoom: pickBool('redditHoverZoom'),
-    redditUserTagger: pickBool('redditUserTagger'),
-    redditFilteredKeywords: sanitizeStringList(raw.redditFilteredKeywords),
-    redditColorDepthLines: pickBool('redditColorDepthLines'),
-    redditExactTimestamps: pickBool('redditExactTimestamps'),
-    redditKillVideoScroll: pickBool('redditKillVideoScroll'),
     spotifyKeepConnectAlive: pickBool('spotifyKeepConnectAlive'),
     spotifyLikeShortcut:
       typeof raw.spotifyLikeShortcut === 'string' && raw.spotifyLikeShortcut.trim()
@@ -166,7 +137,6 @@ export function mergePowerUpsConfig(raw?: Partial<PowerUpsConfig>): PowerUpsConf
  * - YouTube Shorts (`/shorts/<id>`) -> standard `/watch?v=<id>` player when `youtubeHideShorts` is on
  * - YouTube bare `/` -> `/feed/subscriptions` when `youtubeStartOnSubscriptions` is on
  * - Twitch mobile bare `/` -> `/directory/following/live` when `twitchFollowedFirstMobile` is on
- * - Reddit `www.reddit.com` -> `old.reddit.com` when `redditUseOldReddit` is on
  * - Audible bare storefront homepage -> `/library/titles` when `audibleDirectToLibrary` is on
  */
 export function rewriteUrlForPowerUps(
@@ -231,21 +201,6 @@ export function rewriteUrlForPowerUps(
       !parsed.search
     ) {
       return 'https://m.twitch.tv/directory/following/live';
-    }
-
-    // Reddit: Optional 1-click Old Reddit redirect
-    if (
-      serviceId === 'reddit' &&
-      powerUps.redditUseOldReddit &&
-      (host === 'www.reddit.com' || host === 'reddit.com' || host === 'sh.reddit.com') &&
-      !pathLower.startsWith('/media') &&
-      !pathLower.startsWith('/gallery') &&
-      !pathLower.startsWith('/poll') &&
-      !pathLower.startsWith('/account') &&
-      !pathLower.startsWith('/register')
-    ) {
-      parsed.hostname = 'old.reddit.com';
-      return parsed.toString();
     }
 
     // Audible: Direct-to-Library when landing on bare storefront homepage
@@ -338,7 +293,6 @@ export function extractTwitchChannelLogin(rawUrl: string): string | null {
  * Lightweight Power-Ups & mobile-ergonomics script shared with the Android Mobile WebView app:
  * - YouTube / YT Music: Hide Shorts shelves, Auto-dismiss "Still listening?", enforce native mobile viewport
  * - Twitch: Auto-claim Channel Points bonus chest
- * - Reddit: Dismiss/hide unclosable "Open in Reddit App" / xpromo popups, hide promoted posts, collapse AutoMod
  * - Spotify: Transform desktop Widevine Web Player into a touch-friendly responsive mobile layout with toggleable Library drawer
  */
 export function buildMobilePowerUpsScript(
@@ -349,19 +303,17 @@ export function buildMobilePowerUpsScript(
   const parts: string[] = [];
 
   const unifiedSkinCss = buildUnifiedSkinCss(serviceId, skinId, powerUps);
-  if (unifiedSkinCss.trim()) {
-    parts.push(`
-      (function(){
-        var st = document.getElementById('__od_unified_skin_css');
-        if (!st) {
-          st = document.createElement('style');
-          st.id = '__od_unified_skin_css';
-          (document.head || document.documentElement).appendChild(st);
-        }
-        st.textContent = ${JSON.stringify(unifiedSkinCss)};
-      })();
-    `);
-  }
+  parts.push(`
+    (function(){
+      var st = document.getElementById('__od_unified_skin_css');
+      if (!st) {
+        st = document.createElement('style');
+        st.id = '__od_unified_skin_css';
+        (document.head || document.documentElement).appendChild(st);
+      }
+      st.textContent = ${JSON.stringify(unifiedSkinCss)};
+    })();
+  `);
 
   if (serviceId === 'youtube' || serviceId === 'youtube-music') {
     if (serviceId === 'youtube-music') {
@@ -567,224 +519,6 @@ export function buildMobilePowerUpsScript(
         }, 5000);
       })();
     `);
-  }
-
-  if (serviceId === 'reddit') {
-    parts.push(`
-      (function(){
-        if (!document.getElementById('__od_reddit_mobile_anti_xpromo')) {
-          const st = document.createElement('style');
-          st.id = '__od_reddit_mobile_anti_xpromo';
-          st.textContent = [
-            'shreddit-async-loader[bundlename*="xpromo"],',
-            'xpromo-app-selector,',
-            'xpromo-nsfw-blocking-modal-desktop,',
-            'xpromo-nsfw-bypassable-modal-desktop,',
-            'xpromo-nsfw-blocking-container,',
-            'shreddit-xpromo-bottom-sheet,',
-            'shreddit-experience-tree [slot="get-app"],',
-            '#get-app-button,',
-            '[data-testid="xpromo-bottom-sheet"],',
-            '[data-testid="get-app-button"],',
-            '.XPromoPopup, .XPromoPill, .XPromoBanner, .XPromoInFeed,',
-            'shreddit-async-loader[bundlename="bottom_bar_xpromo"],',
-            'faceplate-banner[appearance="xpromo"],',
-            'a[href*="reddit.app.link"],',
-            '#blocking-modal {',
-            '  display: none !important;',
-            '  pointer-events: none !important;',
-            '  visibility: hidden !important;',
-            '}'
-          ].join(' ');
-          (document.head || document.documentElement).appendChild(st);
-        }
-
-        const isAuthPath = function() {
-          const p = (window.location.pathname || '').toLowerCase();
-          return p.startsWith('/login') || p.startsWith('/register') || p.startsWith('/account');
-        };
-
-        const unlockScroll = function() {
-          if (isAuthPath()) return;
-          try {
-            if (document.documentElement) {
-              document.documentElement.style.overflow = '';
-              document.documentElement.style.position = '';
-              document.documentElement.classList.remove('scroll-disabled', 'overflow-hidden');
-            }
-            if (document.body) {
-              document.body.style.overflow = '';
-              document.body.style.position = '';
-              document.body.style.pointerEvents = '';
-              document.body.classList.remove('scroll-disabled', 'overflow-hidden');
-            }
-            document.querySelectorAll('[inert]').forEach(function(el) {
-              el.removeAttribute('inert');
-            });
-          } catch {}
-        };
-
-        const isAppNagText = function(txt) {
-          const t = (txt || '').toLowerCase();
-          return (
-            t.includes('see reddit in') ||
-            t.includes('open in app') ||
-            t.includes('open in the reddit app') ||
-            t.includes('use the reddit app') ||
-            t.includes('get the reddit app') ||
-            t.includes('continue in chrome') ||
-            t.includes('continue in browser') ||
-            t.includes('log in with the app') ||
-            t.includes('view in app')
-          );
-        };
-
-        const sweepNode = function(root) {
-          if (!root || isAuthPath()) return;
-          let removedAny = false;
-          const candidates = root.querySelectorAll
-            ? root.querySelectorAll(
-                'xpromo-app-selector, shreddit-xpromo-bottom-sheet, shreddit-async-loader[bundlename*="xpromo"], faceplate-bottom-sheet, faceplate-dialog, rpl-dialog, rpl-modal-card, [role="dialog"], [aria-modal="true"], #blocking-modal'
-              )
-            : [];
-          candidates.forEach(function(el) {
-            const tag = (el.tagName || '').toLowerCase();
-            const txt = (el.textContent || '') + ' ' + ((el.shadowRoot && el.shadowRoot.textContent) || '');
-            const hasAppLink = Boolean(
-              (el.querySelector && el.querySelector('a[href*="app.link"], a[href*="play.google.com"], [data-testid*="xpromo"]')) ||
-              (el.shadowRoot && el.shadowRoot.querySelector('a[href*="app.link"], a[href*="play.google.com"]'))
-            );
-            const isXpromo = tag.includes('xpromo') || el.id === 'blocking-modal' || hasAppLink || isAppNagText(txt);
-            if (!isXpromo) return;
-
-            // Try clicking Reddit's own "Continue" / "Continue in browser" button if present first
-            const btnRoot = el.shadowRoot || el;
-            const btns = btnRoot.querySelectorAll ? btnRoot.querySelectorAll('button, a') : [];
-            for (const b of btns) {
-              const label = ((b.textContent || '') + ' ' + (b.getAttribute('aria-label') || '')).toLowerCase().trim();
-              if (
-                label === 'continue' ||
-                label.includes('continue in chrome') ||
-                label.includes('continue in browser') ||
-                label.includes('not now') ||
-                label.includes('stay on web') ||
-                label === 'close'
-              ) {
-                try { b.click(); } catch {}
-                break;
-              }
-            }
-            try {
-              el.style.setProperty('display', 'none', 'important');
-              el.style.setProperty('pointer-events', 'none', 'important');
-              el.removeAttribute('open');
-              removedAny = true;
-            } catch {}
-          });
-
-          // Walk into open shadow roots of shreddit custom elements
-          if (root.querySelectorAll) {
-            root.querySelectorAll('shreddit-app, shreddit-experience-tree, shreddit-async-loader, xpromo-app-selector, faceplate-bottom-sheet').forEach(function(host) {
-              if (host.shadowRoot) sweepNode(host.shadowRoot);
-            });
-          }
-
-          if (removedAny) unlockScroll();
-        };
-
-        if (!window.__odRedditAntiNagBound) {
-          window.__odRedditAntiNagBound = true;
-          sweepNode(document);
-          setInterval(function() { sweepNode(document); }, 1200);
-
-          // Ensure "Log in" / "I already have an account" inside any stuck modal goes cleanly to /login/
-          document.addEventListener('click', function(ev) {
-            if (isAuthPath()) return;
-            const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [ev.target];
-            for (const n of path) {
-              if (!n || !n.tagName) continue;
-              const tag = n.tagName.toLowerCase();
-              if (tag === 'a' && n.href && /reddit\\.app\\.link|play\\.google\\.com\\/store/i.test(n.href)) {
-                ev.preventDefault();
-                ev.stopPropagation();
-                sweepNode(document);
-                return;
-              }
-              if (tag === 'button' || tag === 'a') {
-                const label = (n.textContent || '').toLowerCase().trim();
-                if (label.includes('already have an account')) {
-                  ev.preventDefault();
-                  ev.stopPropagation();
-                  window.location.href = 'https://www.reddit.com/login/';
-                  return;
-                }
-              }
-            }
-          }, true);
-        } else {
-          sweepNode(document);
-        }
-      })();
-    `);
-
-    if (powerUps.redditHidePromoted) {
-      parts.push(`
-        (function(){
-          if (!document.getElementById('__od_reddit_promo')) {
-            const st = document.createElement('style');
-            st.id = '__od_reddit_promo';
-            st.textContent = 'shreddit-ad-post, .promotedlink, [data-testid="post-container"]:has([data-adclicklocation]) { display: none !important; }';
-            (document.head || document.documentElement).appendChild(st);
-          }
-        })();
-      `);
-    }
-    if (powerUps.redditCollapseAutoMod) {
-      parts.push(`
-        (function(){
-          if (window.__odAutoModTimer) return;
-          const collapse = function() {
-            document.querySelectorAll('shreddit-comment[author="AutoModerator"]:not([collapsed])').forEach(function(el) {
-              el.setAttribute('collapsed', '');
-            });
-          };
-          collapse();
-          window.__odAutoModTimer = setInterval(collapse, 3000);
-        })();
-      `);
-    }
-    if (powerUps.redditNextCommentButton) {
-      parts.push(`
-        (function(){
-          if (document.getElementById('__od_next_comment_btn')) return;
-          const syncBtn = function() {
-            const isComments = location.pathname.includes('/comments/');
-            let btn = document.getElementById('__od_next_comment_btn');
-            if (!isComments) {
-              if (btn) btn.style.display = 'none';
-              return;
-            }
-            if (!btn && document.body) {
-              btn = document.createElement('button');
-              btn.id = '__od_next_comment_btn';
-              btn.type = 'button';
-              btn.setAttribute('aria-label', 'Jump to next top-level comment');
-              btn.textContent = '↓';
-              btn.style.cssText = 'position:fixed;right:14px;bottom:84px;z-index:9990;width:40px;height:40px;padding:0;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(24,24,27,0.88);color:#fff;font-size:18px;font-weight:700;line-height:1;align-items:center;justify-content:center;box-shadow:0 6px 18px rgba(0,0,0,0.45);cursor:pointer;';
-              btn.addEventListener('click', function() {
-                const roots = Array.from(document.querySelectorAll('shreddit-comment[depth="0"], .sitetable.nestedlisting > .thing.comment'));
-                const next = roots.find(function(el) { return el.getBoundingClientRect().top > 80; });
-                if (next) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              });
-              document.body.appendChild(btn);
-            }
-            if (btn) btn.style.display = 'flex';
-          };
-          syncBtn();
-          if (!window.__odNextCmtTimer) window.__odNextCmtTimer = setInterval(syncBtn, 1500);
-        })();
-      `);
-    }
   }
 
   if (serviceId === 'spotify') {

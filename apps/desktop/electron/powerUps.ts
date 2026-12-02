@@ -1097,6 +1097,7 @@ export function buildTwitchPowerUpScript(powerUps: PowerUpsConfig): string {
   return `(function () {
     window.__odTwitchCfg = {
       emotes: ${Boolean(powerUps.twitchThirdPartyEmotes)},
+      emoteAutocomplete: ${Boolean(powerUps.twitchEmoteAutocomplete)},
       autoClaim: ${Boolean(powerUps.twitchAutoClaimPoints)},
       autoTheater: ${Boolean(powerUps.twitchAutoTheater)},
       pauseChatHover: ${Boolean(powerUps.twitchPauseChatOnHover)},
@@ -1137,35 +1138,12 @@ export function buildTwitchPowerUpScript(powerUps: PowerUpsConfig): string {
       window.__odTwitchEmoteMap = window.__odTwitchEmoteMap || {};
       let lastRecoverAt = 0;
 
-      // Auto-claim Channel Points chest & Auto-Recover from Error #2000/#3000/#5000
-      setInterval(() => {
-        if (window.__odTwitchCfg.autoClaim) {
-          const btn = document.querySelector(
-            'button[aria-label*="Claim Bonus" i], .community-points-summary button:has(.claimable-bonus__icon)'
-          );
-          if (btn && typeof btn.click === 'function') {
-            try { btn.click(); } catch {}
-          }
-        }
-        if (window.__odTwitchCfg.autoRecover && Date.now() - lastRecoverAt > 12000) {
-          const errOverlay = document.querySelector('[data-a-target="player-overlay-content-gate"], .content-overlay-gate');
-          const txt = errOverlay ? (errOverlay.textContent || '') : '';
-          if (txt.includes('#2000') || txt.includes('#3000') || txt.includes('#5000') || txt.toLowerCase().includes('network error')) {
-            const retryBtn = errOverlay.querySelector('button');
-            if (retryBtn) {
-              lastRecoverAt = Date.now();
-              try { retryBtn.click(); } catch {}
-            }
-          }
-        }
-      }, 4000);
-
       // Tab-autocomplete for 7TV / BTTV / FFZ emotes in Twitch chat input
       let tabMatches = [];
       let tabIdx = 0;
       let tabPrefix = '';
       document.addEventListener('keydown', (ev) => {
-        if (!window.__odTwitchCfg.emotes || ev.key !== 'Tab') return;
+        if (!window.__odTwitchCfg.emotes || !window.__odTwitchCfg.emoteAutocomplete || ev.key !== 'Tab') return;
         const el = document.activeElement;
         if (!el) return;
         const isChat = Boolean(
@@ -1231,14 +1209,15 @@ export function buildTwitchPowerUpScript(powerUps: PowerUpsConfig): string {
         });
       };
 
-      // Replace 7TV/BTTV/FFZ text tokens inside newly rendered chat messages
+      // Replace 7TV/BTTV/FFZ text tokens inside newly rendered chat messages (bounded to prevent raid spikes)
       const processChatNode = (root) => {
         if (!window.__odTwitchCfg.emotes) return;
         const emotes = window.__odTwitchEmoteMap;
         if (!emotes || Object.keys(emotes).length === 0) return;
-        const fragments = root.querySelectorAll
-          ? root.querySelectorAll('[data-a-target="chat-message-text"]:not([data-od-emoted])')
+        const allFragments = root.querySelectorAll
+          ? Array.from(root.querySelectorAll('[data-a-target="chat-message-text"]:not([data-od-emoted])'))
           : [];
+        const fragments = allFragments.slice(-60);
         for (const span of fragments) {
           span.setAttribute('data-od-emoted', '1');
           const text = span.textContent || '';
@@ -1279,6 +1258,7 @@ export function buildTwitchPowerUpScript(powerUps: PowerUpsConfig): string {
         }, 120);
       };
 
+      let observedChatBox = null;
       const obs = new MutationObserver((mutations) => {
         for (let i = 0; i < mutations.length; i++) {
           if (mutations[i].addedNodes && mutations[i].addedNodes.length > 0) {
@@ -1287,9 +1267,43 @@ export function buildTwitchPowerUpScript(powerUps: PowerUpsConfig): string {
           }
         }
       });
-      const target = document.body || document.documentElement;
-      if (target) obs.observe(target, { childList: true, subtree: true });
-      scheduleChatScan();
+
+      const ensureChatObserver = () => {
+        const chatBox = document.querySelector('.chat-scrollable-area__message-container');
+        if (chatBox && chatBox !== observedChatBox) {
+          obs.disconnect();
+          observedChatBox = chatBox;
+          obs.observe(chatBox, { childList: true, subtree: true });
+          scheduleChatScan();
+        }
+      };
+
+      // Auto-claim Channel Points chest, Auto-Recover from Error #2000/#3000/#5000, & re-bind chat observer on SPA channel switch
+      setInterval(() => {
+        ensureChatObserver();
+        if (window.__odTwitchCfg.autoClaim) {
+          const btn = document.querySelector(
+            'button[aria-label*="Claim Bonus" i], .community-points-summary button:has(.claimable-bonus__icon)'
+          );
+          if (btn && typeof btn.click === 'function') {
+            try { btn.click(); } catch {}
+          }
+        }
+        if (window.__odTwitchCfg.autoRecover && Date.now() - lastRecoverAt > 12000) {
+          const errOverlay = document.querySelector('[data-a-target="player-overlay-content-gate"], .content-overlay-gate');
+          const txt = errOverlay ? (errOverlay.textContent || '') : '';
+          if (txt.includes('#2000') || txt.includes('#3000') || txt.includes('#5000') || txt.toLowerCase().includes('network error')) {
+            const retryBtn = errOverlay.querySelector('button');
+            if (retryBtn) {
+              lastRecoverAt = Date.now();
+              try { retryBtn.click(); } catch {}
+            }
+          }
+        }
+      }, 3500);
+
+      ensureChatObserver();
+      setTimeout(ensureChatObserver, 1500);
     }
   })();`;
 }
@@ -1304,346 +1318,8 @@ export function buildTwitchEmotesInjector(emoteMap: Record<string, string>): str
 }
 
 /**
- * Injected Modern RES runtime for Shreddit & Old Reddit:
- * - J/K next & previous post focus, X expand/collapse media, C open comments
- * - Auto-collapse AutoModerator / pinned mod boilerplate
- * - Hide promoted posts, Games on Reddit, Trending & "Because you visited" recommendations
- * - Keyword & subreddit feed filter (filteReddit)
- * - Floating "Jump to Next Top-Level Comment" button
- * - Local color-coded User Tagger (persisted in Reddit partition localStorage)
- * - Hover Image Zoom + Exact Hover Timestamps
- */
-export function buildRedditPowerUpScript(powerUps: PowerUpsConfig): string {
-  return `(function () {
-    window.__odRedditCfg = {
-      keyboardNav: ${Boolean(powerUps.redditKeyboardNav)},
-      collapseAutoMod: ${Boolean(powerUps.redditCollapseAutoMod)},
-      hidePromoted: ${Boolean(powerUps.redditHidePromoted)},
-      hideRecommended: ${Boolean(powerUps.redditHideRecommended)},
-      nextCommentBtn: ${Boolean(powerUps.redditNextCommentButton)},
-      hoverZoom: ${Boolean(powerUps.redditHoverZoom)},
-      userTagger: ${Boolean(powerUps.redditUserTagger)},
-      filteredKeywords: ${JSON.stringify((powerUps.redditFilteredKeywords ?? []).map((k) => k.toLowerCase()))}
-    };
-
-    const TAG_KEY = '__omnideck_reddit_user_tags';
-    const TAG_COLORS = ['#E87A3E', '#3ECF8E', '#60A5FA', '#F59E0B', '#EC4899', '#A78BFA'];
-    const loadTags = () => {
-      try { return JSON.parse(localStorage.getItem(TAG_KEY) || '{}') || {}; } catch { return {}; }
-    };
-    const saveTags = (map) => {
-      try { localStorage.setItem(TAG_KEY, JSON.stringify(map)); } catch {}
-    };
-
-    const runCleanups = () => {
-      const cfg = window.__odRedditCfg;
-      if (cfg.collapseAutoMod) {
-        document.querySelectorAll('shreddit-comment[author="AutoModerator"]:not([data-od-collapsed])').forEach((el) => {
-          el.setAttribute('data-od-collapsed', '1');
-          el.setAttribute('collapsed', '');
-        });
-        document.querySelectorAll('.thing.comment[data-author="AutoModerator"]:not(.collapsed):not([data-od-collapsed])').forEach((el) => {
-          el.setAttribute('data-od-collapsed', '1');
-          const expand = el.querySelector('.expand');
-          if (expand && typeof expand.click === 'function') expand.click();
-        });
-      }
-
-      // Promoted posts (reversible)
-      document.querySelectorAll('shreddit-ad-post, .promotedlink').forEach((el) => {
-        if (cfg.hidePromoted) {
-          el.setAttribute('data-od-hidden-promo', '1');
-          el.style.display = 'none';
-        } else if (el.getAttribute('data-od-hidden-promo')) {
-          el.removeAttribute('data-od-hidden-promo');
-          el.style.display = '';
-        }
-      });
-
-      // Hide "Games on Reddit", Trending, & "Because you visited" / recommended feed injections (reversible)
-      if (!cfg.hideRecommended) {
-        document.querySelectorAll('[data-od-hidden-rec="1"]').forEach((el) => {
-          el.removeAttribute('data-od-hidden-rec');
-          el.style.display = '';
-        });
-      } else {
-        document.querySelectorAll('reddit-recent-pages, [id*="games-on-reddit"], left-nav-games-section, shreddit-feed-carousel').forEach((el) => {
-          el.setAttribute('data-od-hidden-rec', '1');
-          el.style.display = 'none';
-        });
-        document.querySelectorAll('shreddit-post').forEach((post) => {
-          const reason = (post.getAttribute('recommendation-source') || '').trim();
-          const prev = post.previousElementSibling;
-          const prevTxt = prev ? (prev.textContent || '').toLowerCase() : '';
-          if (reason || prevTxt.includes('because you') || prevTxt.includes('similar to r/') || prevTxt.includes('popular near you')) {
-            post.setAttribute('data-od-hidden-rec', '1');
-            post.style.display = 'none';
-            if (prev && prevTxt.length < 90) {
-              prev.setAttribute('data-od-hidden-rec', '1');
-              prev.style.display = 'none';
-            }
-          }
-        });
-      }
-
-      // Keyword & Subreddit feed filter (filteReddit - reversible when keywords change/removed)
-      const kws = cfg.filteredKeywords || [];
-      document.querySelectorAll('shreddit-post, .thing.link').forEach((post) => {
-        const title = (post.getAttribute('post-title') || post.querySelector('a.title, [slot="title"]')?.textContent || '').toLowerCase();
-        const sub = (post.getAttribute('subreddit-prefixed-name') || post.getAttribute('data-subreddit-prefixed') || '').toLowerCase();
-        const hit = kws.length > 0 && kws.some((kw) => kw && (title.includes(kw) || sub.includes(kw)));
-        if (hit) {
-          post.setAttribute('data-od-hidden-kw', '1');
-          post.style.display = 'none';
-        } else if (post.getAttribute('data-od-hidden-kw')) {
-          post.removeAttribute('data-od-hidden-kw');
-          post.style.display = '';
-        }
-      });
-
-      // Exact localized hover timestamps
-      document.querySelectorAll('time[datetime]:not([data-od-ts])').forEach((el) => {
-        el.setAttribute('data-od-ts', '1');
-        const dt = el.getAttribute('datetime');
-        if (dt) {
-          const d = new Date(dt);
-          if (!isNaN(d.getTime())) el.title = d.toLocaleString();
-        }
-      });
-
-      // Local User Tagger pills next to u/username links
-      if (!cfg.userTagger) {
-        document.querySelectorAll('[data-od-user-pill]').forEach((p) => { p.style.display = 'none'; });
-      } else {
-        document.querySelectorAll('[data-od-user-pill]').forEach((p) => { p.style.display = ''; });
-        const tags = loadTags();
-        document.querySelectorAll('a[href*="/user/"]:not([data-od-tagged]), a.author:not([data-od-tagged])').forEach((a) => {
-          const href = a.getAttribute('href') || '';
-          const m = href.match(/\\/user\\/([A-Za-z0-9_-]+)/);
-          const user = (m && m[1]) || (a.textContent || '').replace(/^u\\//, '').trim();
-          if (!user || user === 'AutoModerator' || user.length > 28) return;
-          a.setAttribute('data-od-tagged', user.toLowerCase());
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.setAttribute('data-od-user-pill', user.toLowerCase());
-          const renderPill = (entry) => {
-            if (entry && entry.tag) {
-              pill.textContent = entry.tag;
-              pill.style.cssText = 'margin-left:5px;padding:1px 6px;border-radius:999px;border:none;background:' + (entry.color || '#E87A3E') + ';color:#fff;font:700 10px/1.3 system-ui,sans-serif;cursor:pointer;vertical-align:middle;';
-              pill.title = 'Click to edit or clear tag for u/' + user;
-            } else {
-              pill.textContent = '+';
-              pill.style.cssText = 'margin-left:4px;padding:0 4px;border-radius:4px;border:1px solid rgba(150,150,160,0.35);background:transparent;color:inherit;opacity:0.45;font:700 10px/1.2 system-ui,sans-serif;cursor:pointer;vertical-align:middle;';
-              pill.title = 'Tag u/' + user + ' locally';
-            }
-          };
-          renderPill(tags[user.toLowerCase()]);
-          pill.addEventListener('click', (ev) => {
-            ev.preventDefault();
-            ev.stopPropagation();
-            const curMap = loadTags();
-            const existing = curMap[user.toLowerCase()];
-            const nextText = window.prompt('Local tag for u/' + user + ' (leave empty to remove):', existing?.tag || '');
-            if (nextText === null) return;
-            const trimmed = nextText.trim().slice(0, 32);
-            if (!trimmed) {
-              delete curMap[user.toLowerCase()];
-            } else {
-              const color = existing?.color || TAG_COLORS[Object.keys(curMap).length % TAG_COLORS.length];
-              curMap[user.toLowerCase()] = { tag: trimmed, color };
-            }
-            saveTags(curMap);
-            document.querySelectorAll('[data-od-user-pill="' + user.toLowerCase() + '"]').forEach((p) => {
-              const e = curMap[user.toLowerCase()];
-              if (e && e.tag) {
-                p.textContent = e.tag;
-                p.style.cssText = 'margin-left:5px;padding:1px 6px;border-radius:999px;border:none;background:' + e.color + ';color:#fff;font:700 10px/1.3 system-ui,sans-serif;cursor:pointer;vertical-align:middle;';
-              } else {
-                p.textContent = '+';
-                p.style.cssText = 'margin-left:4px;padding:0 4px;border-radius:4px;border:1px solid rgba(150,150,160,0.35);background:transparent;color:inherit;opacity:0.45;font:700 10px/1.2 system-ui,sans-serif;cursor:pointer;vertical-align:middle;';
-              }
-            });
-          });
-          if (a.parentElement) a.insertAdjacentElement('afterend', pill);
-        });
-      }
-
-      // Floating "Jump to Next Top-Level Comment" button
-      const isComments = location.pathname.includes('/comments/');
-      let jumpBtn = document.getElementById('__od_reddit_next_cmt');
-      if (cfg.nextCommentBtn && isComments) {
-        if (!jumpBtn && document.body) {
-          jumpBtn = document.createElement('button');
-          jumpBtn.id = '__od_reddit_next_cmt';
-          jumpBtn.type = 'button';
-          jumpBtn.title = 'Jump to next top-level comment';
-          jumpBtn.textContent = '↓';
-          jumpBtn.style.cssText = 'position:fixed;right:20px;bottom:24px;z-index:2147483640;width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(20,20,24,0.9);color:#fff;font:700 17px system-ui,sans-serif;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;';
-          jumpBtn.onclick = () => {
-            const roots = Array.from(document.querySelectorAll('shreddit-comment[depth="0"], .sitetable.nestedlisting > .thing.comment'));
-            const next = roots.find((el) => el.getBoundingClientRect().top > 85);
-            if (next) next.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          };
-          document.body.appendChild(jumpBtn);
-        }
-        if (jumpBtn) jumpBtn.style.display = 'flex';
-      } else if (jumpBtn) {
-        jumpBtn.style.display = 'none';
-      }
-    };
-
-    runCleanups();
-
-    if (!window.__odRedditInit) {
-      window.__odRedditInit = true;
-      let focusIdx = -1;
-
-      // Hover Image Zoom preview card
-      let zoomBox = null;
-      const hideZoom = () => { if (zoomBox) zoomBox.style.display = 'none'; };
-      document.addEventListener('mouseover', (ev) => {
-        if (!window.__odRedditCfg.hoverZoom) { hideZoom(); return; }
-        const img = ev.target && ev.target.closest ? ev.target.closest('shreddit-post img, a.thumbnail img') : null;
-        if (!img || !img.src || img.width > 380) return;
-        const src = img.src;
-        if (!src.includes('redd.it') && !src.includes('redditmedia.com') && !src.includes('imgur.com')) return;
-        if (!zoomBox && document.body) {
-          zoomBox = document.createElement('div');
-          zoomBox.id = '__od_reddit_hover_zoom';
-          zoomBox.style.cssText = 'position:fixed;right:18px;bottom:72px;z-index:2147483645;max-width:48vw;max-height:68vh;padding:4px;border-radius:10px;background:rgba(12,12,16,0.94);border:1px solid rgba(255,255,255,0.18);box-shadow:0 16px 40px rgba(0,0,0,0.65);pointer-events:none;display:none;';
-          const zImg = document.createElement('img');
-          zImg.style.cssText = 'display:block;max-width:46vw;max-height:64vh;object-fit:contain;border-radius:6px;';
-          zoomBox.appendChild(zImg);
-          document.body.appendChild(zoomBox);
-        }
-        if (zoomBox && zoomBox.firstChild) {
-          zoomBox.firstChild.src = src;
-          zoomBox.style.display = 'block';
-        }
-      }, true);
-      document.addEventListener('mouseout', (ev) => {
-        if (ev.target && ev.target.tagName === 'IMG') hideZoom();
-      }, true);
-
-      const getPosts = () =>
-        Array.from(document.querySelectorAll('shreddit-post, .thing.link:not(.promotedlink)')).filter(
-          (el) => el.offsetParent !== null
-        );
-
-      const focusPost = (idx) => {
-        const posts = getPosts();
-        if (posts.length === 0) return;
-        const clamped = Math.max(0, Math.min(posts.length - 1, idx));
-        posts.forEach((p) => p.classList.remove('omnideck-reddit-focus'));
-        const target = posts[clamped];
-        target.classList.add('omnideck-reddit-focus');
-        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        focusIdx = clamped;
-      };
-
-      const isTypingOrModal = (ev) => {
-        const p = (location.pathname || '').toLowerCase();
-        if (p.startsWith('/login') || p.startsWith('/register') || p.startsWith('/account') || p.startsWith('/submit')) {
-          return true;
-        }
-        const isEditableNode = (el) => {
-          if (!el || typeof el !== 'object') return false;
-          const tag = (el.tagName || '').toLowerCase();
-          if (
-            tag === 'input' || tag === 'textarea' || tag === 'select' ||
-            tag.includes('input') || tag.includes('composer') || tag.includes('search') ||
-            tag.startsWith('auth-flow')
-          ) return true;
-          if (el.isContentEditable) return true;
-          if (typeof el.getAttribute === 'function') {
-            const role = (el.getAttribute('role') || '').toLowerCase();
-            if (role === 'textbox' || role === 'searchbox' || role === 'combobox' || role === 'dialog') return true;
-          }
-          return false;
-        };
-        if (typeof ev.composedPath === 'function') {
-          const path = ev.composedPath();
-          for (let i = 0; i < path.length; i++) {
-            if (isEditableNode(path[i])) return true;
-          }
-        }
-        let active = document.activeElement;
-        while (active) {
-          if (isEditableNode(active)) return true;
-          active = active.shadowRoot ? active.shadowRoot.activeElement : null;
-        }
-        if (document.querySelector('auth-flow-modal, faceplate-modal[open], dialog[open]')) return true;
-        return isEditableNode(ev.target);
-      };
-
-      document.addEventListener('keydown', (ev) => {
-        if (!window.__odRedditCfg.keyboardNav) return;
-        if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
-        if (isTypingOrModal(ev)) return;
-
-        const key = (ev.key || '').toLowerCase();
-        if (key !== 'j' && key !== 'k' && key !== 'c' && key !== 'x') return;
-
-        const posts = getPosts();
-        if (posts.length === 0) return;
-
-        if (key === 'j') {
-          ev.preventDefault();
-          focusPost(focusIdx + 1);
-        } else if (key === 'k') {
-          ev.preventDefault();
-          focusPost(focusIdx <= 0 ? 0 : focusIdx - 1);
-        } else if (key === 'c' && focusIdx >= 0) {
-          const post = posts[focusIdx];
-          const commentsLink = post && (post.querySelector('a[data-click-id="comments"], a.comments, a[slot="full-post-link"]'));
-          if (commentsLink) {
-            ev.preventDefault();
-            commentsLink.click();
-          }
-        } else if (key === 'x' && focusIdx >= 0) {
-          const post = posts[focusIdx];
-          const expando = post && post.querySelector('.expando-button, shreddit-player, button[aria-label*="Expand" i]');
-          if (expando && typeof expando.click === 'function') {
-            ev.preventDefault();
-            expando.click();
-          }
-        }
-      });
-
-      document.addEventListener('click', (ev) => {
-        try {
-          const target = ev.target && ev.target.closest ? ev.target.closest('button, a') : null;
-          if (!target) return;
-          const label = (target.textContent || '').trim().toLowerCase();
-          if (label === 'i already have an account' || label === 'log in') {
-            const wasInBlockingModal = Boolean(
-              target.closest('#blocking-modal, [id*="blocking-modal"], faceplate-modal, auth-flow-modal')
-            );
-            if (wasInBlockingModal || label === 'i already have an account') {
-              const beforeUrl = location.href;
-              setTimeout(() => {
-                if (location.pathname.startsWith('/login')) return;
-                const loginInput = document.querySelector(
-                  'input[name="username"], #login-username, faceplate-text-input[name="username"], auth-flow-login'
-                );
-                if (!loginInput && location.href === beforeUrl) {
-                  location.href = 'https://www.reddit.com/login/?dest=' + encodeURIComponent(beforeUrl);
-                }
-              }, 650);
-            }
-          }
-        } catch {}
-      }, true);
-
-      setInterval(runCleanups, 2200);
-    }
-  })();`;
-}
-
-/**
  * Injected Spotify Web Player Power-Up runtime:
  * - Music-Only Mode: hides Podcasts, Episodes, and Audiobooks carousels/shelves & sidebar chips
- * - Live Queue Total Duration badge in the Queue view
  */
 export function buildSpotifyPowerUpScript(powerUps: PowerUpsConfig): string {
   return `(function () {
@@ -1680,31 +1356,6 @@ export function buildSpotifyPowerUpScript(powerUps: PowerUpsConfig): string {
           }
         });
       }
-
-      // Queue Total Duration readout
-      if (location.pathname.startsWith('/queue')) {
-        const rows = document.querySelectorAll('[data-testid="tracklist-row"]');
-        let totalSec = 0;
-        rows.forEach((row) => {
-          const durEl = row.querySelector('[aria-colindex="5"], :scope > div:last-child');
-          const txt = (durEl?.textContent || '').trim();
-          const m = txt.match(/(\\d+):(\\d{2})/);
-          if (m) totalSec += parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-        });
-        const heading = document.querySelector('main h1');
-        if (heading && totalSec > 0) {
-          let badge = document.getElementById('__od_sp_queue_dur');
-          if (!badge) {
-            badge = document.createElement('span');
-            badge.id = '__od_sp_queue_dur';
-            badge.style.cssText = 'margin-left:12px;font:600 13px system-ui,sans-serif;color:#1DB954;vertical-align:middle;';
-            heading.appendChild(badge);
-          }
-          const h = Math.floor(totalSec / 3600);
-          const mins = Math.floor((totalSec % 3600) / 60);
-          badge.textContent = rows.length + ' tracks · ' + (h > 0 ? (h + 'h ' + mins + 'm') : (mins + 'm'));
-        }
-      }
     };
 
     runSpotifyCleanups();
@@ -1718,7 +1369,7 @@ export function buildSpotifyPowerUpScript(powerUps: PowerUpsConfig): string {
 /**
  * Injected Audible Player-First Power-Up runtime:
  * - Precision Speed pill (0.75x - 3.0x in 0.05x steps, remembered per book) inside Audible Cloud Player
- * - Hide storefront banner ads & upsell carousels on Library / Wishlist pages
+ * - Hide storefront banner ads, Nov 2026 Sponsored Product cards & upsell carousels on Library / Wishlist pages
  */
 export function buildAudiblePowerUpScript(powerUps: PowerUpsConfig): string {
   return `(function () {
@@ -1737,6 +1388,7 @@ export function buildAudiblePowerUpScript(powerUps: PowerUpsConfig): string {
       st.textContent = window.__odAudibleCfg.hideStoreClutter
         ? [
             '[data-widget="adbl-merchandising-banner"], .adbl-upsell-banner, #adbl-store-upsell,',
+            '[data-widget*="sponsored" i], [data-automation-id*="sponsored" i], .adbl-sponsored-banner,',
             '[data-automation-id*="upsell"], .bc-section:has(a[href*="/ep/audible-plus"]) { display: none !important; }'
           ].join('\\n')
         : '';
@@ -1849,10 +1501,9 @@ export function buildRestoreHibernateStateScript(scrollY: number, mediaTime: num
 /**
  * Phase 1–3 per-app DOM superpowers layered cleanly on top of existing v1.5 scripts:
  * - YouTube: 1-click thumbnail Watch Later / Queue actions, BlockTube channel/keyword filter, press `N` for timestamped notes
- * - YouTube Music: Playlist Sorter & Duplicate Highlighter, Smart Fade transitions
+ * - YouTube Music: Playlist Sorter & Duplicate Highlighter, non-destructive Smart Fade transitions
  * - Spotify: Smart Shuffle Guard ("Real Shuffle Only") & Queue Total Duration badge
- * - Twitch: BTTV/7TV/FFZ Tab-Autocomplete + Emote Picker, Chat Keyword Highlights + Ping, Sync-to-Live edge button
- * - Reddit: Exact local timestamps, Visited-Post Dimmer + Hide Read pill, Kill Video Infinite Scroll
+ * - Twitch: Chat Keyword Highlights + Sync-to-Live edge button
  * - Audible: Full Custom Audible Deck telemetry & control bridge (chapters, true-speed remaining, end-of-chapter sleep)
  */
 export function buildV16EnhancementsScript(
@@ -1995,9 +1646,12 @@ export function buildV16EnhancementsScript(
       };
 
       const mountPlaylistSorter = () => {
-        if (!window.__odYtm16Cfg.playlistSorter) return;
+        const bar = document.getElementById('__od_ytm_sort_bar');
+        if (!window.__odYtm16Cfg.playlistSorter) {
+          if (bar) bar.remove();
+          return;
+        }
         const isPlaylist = location.pathname.includes('/playlist') || location.href.includes('list=');
-        let bar = document.getElementById('__od_ytm_sort_bar');
         if (!isPlaylist) {
           if (bar) bar.remove();
           return;
@@ -2005,9 +1659,9 @@ export function buildV16EnhancementsScript(
         const host = document.querySelector('ytmusic-playlist-shelf-renderer #contents, ytmusic-shelf-renderer #contents');
         if (!host) return;
         if (!bar) {
-          bar = document.createElement('div');
-          bar.id = '__od_ytm_sort_bar';
-          bar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 4px 12px 4px;font:600 11px system-ui,sans-serif;';
+          const newBar = document.createElement('div');
+          newBar.id = '__od_ytm_sort_bar';
+          newBar.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 4px 12px 4px;font:600 11px system-ui,sans-serif;';
 
           const parseDur = (txt) => {
             const m = String(txt || '').match(/(\\d+):(\\d{2})/);
@@ -2064,37 +1718,99 @@ export function buildV16EnhancementsScript(
           const label = document.createElement('span');
           label.textContent = 'OmniDeck Sort:';
           label.style.cssText = 'color:#9aa3b2;margin-right:2px;';
-          bar.appendChild(label);
-          bar.appendChild(mk('A–Z Title', () => sortRows('title')));
-          bar.appendChild(mk('Artist', () => sortRows('artist')));
-          bar.appendChild(mk('Shortest', () => sortRows('duration')));
+          newBar.appendChild(label);
+          newBar.appendChild(mk('A–Z Title', () => sortRows('title')));
+          newBar.appendChild(mk('Artist', () => sortRows('artist')));
+          newBar.appendChild(mk('Shortest', () => sortRows('duration')));
           const dupBtn = mk('Find Duplicates', highlightDuplicates);
-          bar.appendChild(dupBtn);
-          host.parentElement?.insertBefore(bar, host);
+          newBar.appendChild(dupBtn);
+          host.parentElement?.insertBefore(newBar, host);
         }
       };
 
-      // Smooth fade-out near end of track & gentle fade-in on start
+      // Non-destructive multiplicative Smart Fade (never mutates __odSiteVol or leaves manual skips silent)
+      const ensureVolumeWrapper = () => {
+        if (window.__omnideckVolumePatched) return;
+        const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'volume');
+        if (desc && typeof desc.get === 'function' && typeof desc.set === 'function') {
+          window.__omnideckVolumePatched = true;
+          window.__omnideckNativeVolGet = desc.get;
+          window.__omnideckNativeVolSet = desc.set;
+          if (typeof window.__omnideckVolumeScale !== 'number') window.__omnideckVolumeScale = 1;
+          Object.defineProperty(HTMLMediaElement.prototype, 'volume', {
+            configurable: true,
+            enumerable: desc.enumerable,
+            get: function () {
+              if (typeof this.__odSiteVol === 'number') return this.__odSiteVol;
+              return window.__omnideckNativeVolGet.call(this);
+            },
+            set: function (val) {
+              const num = Number(val);
+              if (!Number.isFinite(num)) return;
+              const clamped = Math.min(1, Math.max(0, num));
+              this.__odSiteVol = clamped;
+              const curScale = typeof window.__omnideckVolumeScale === 'number' ? window.__omnideckVolumeScale : 1;
+              const curDuck = typeof window.__omnideckDuckFactor === 'number' ? window.__omnideckDuckFactor : 1;
+              const curFade = typeof window.__omnideckFadeFactor === 'number' ? window.__omnideckFadeFactor : 1;
+              window.__omnideckNativeVolSet.call(this, Math.min(1, Math.max(0, clamped * curScale * curDuck * curFade)));
+            }
+          });
+        }
+      };
+
+      const applyFadeFactor = (el, factor) => {
+        const clampedFade = Math.min(1, Math.max(0.18, factor));
+        if (window.__omnideckFadeFactor === clampedFade) return;
+        window.__omnideckFadeFactor = clampedFade;
+        if (!el) return;
+        ensureVolumeWrapper();
+        const nativeGet = window.__omnideckNativeVolGet;
+        const nativeSet = window.__omnideckNativeVolSet;
+        if (nativeGet && nativeSet) {
+          if (typeof el.__odSiteVol !== 'number') {
+            el.__odSiteVol = nativeGet.call(el);
+          }
+          const curScale = typeof window.__omnideckVolumeScale === 'number' ? window.__omnideckVolumeScale : 1;
+          const curDuck = typeof window.__omnideckDuckFactor === 'number' ? window.__omnideckDuckFactor : 1;
+          try {
+            nativeSet.call(el, Math.min(1, Math.max(0, el.__odSiteVol * curScale * curDuck * clampedFade)));
+          } catch {}
+        }
+      };
+
+      if (!window.__odYtm16Cfg.smartFade && window.__omnideckFadeFactor && window.__omnideckFadeFactor < 1) {
+        applyFadeFactor(document.querySelector('video'), 1);
+      }
+
       if (!window.__odYtmFadeTimer) {
         let fadeActive = false;
+        const resetFade = () => {
+          fadeActive = false;
+          applyFadeFactor(document.querySelector('video'), 1);
+        };
+        document.addEventListener('emptied', resetFade, true);
+        document.addEventListener('loadstart', resetFade, true);
+        document.addEventListener('seeking', resetFade, true);
+        document.addEventListener('ended', resetFade, true);
+
         window.__odYtmFadeTimer = setInterval(() => {
-          if (!window.__odYtm16Cfg || !window.__odYtm16Cfg.smartFade) return;
           const v = document.querySelector('video');
+          if (!window.__odYtm16Cfg || !window.__odYtm16Cfg.smartFade) {
+            if (fadeActive) resetFade();
+            return;
+          }
           if (!v || v.paused || !Number.isFinite(v.duration) || v.duration < 25) return;
           const rem = v.duration - v.currentTime;
-          const baseScale = typeof window.__omnideckVolumeScale === 'number' ? window.__omnideckVolumeScale : 1;
-          if (rem > 0 && rem <= 2.2) {
+          if (rem > 0 && rem <= 2.0) {
             fadeActive = true;
-            const factor = Math.max(0.18, rem / 2.2);
-            try { v.volume = Math.min(1, Math.max(0.05, factor * baseScale)); } catch {}
-          } else if (fadeActive && v.currentTime < 1.5) {
-            const factor = Math.min(1, Math.max(0.25, v.currentTime / 1.5));
-            try { v.volume = Math.min(1, Math.max(0.05, factor * baseScale)); } catch {}
+            applyFadeFactor(v, Math.max(0.22, rem / 2.0));
+          } else if (fadeActive && v.currentTime < 1.2) {
+            applyFadeFactor(v, Math.min(1, Math.max(0.3, v.currentTime / 1.2)));
           } else if (fadeActive) {
             fadeActive = false;
-            try { v.volume = Math.min(1, Math.max(0, baseScale)); } catch {}
+            applyFadeFactor(v, 1);
           }
-        }, 220);
+        }, 200);
       }
 
       mountPlaylistSorter();
@@ -2129,33 +1845,35 @@ export function buildV16EnhancementsScript(
         }
 
         // 2) Queue Total Duration Counter
-        if (cfg.queueDuration) {
-          const queueHeading = Array.from(document.querySelectorAll('h1, h2, h3')).find((h) => /^next (in queue|up)/i.test((h.textContent || '').trim()));
-          if (queueHeading) {
-            const rows = document.querySelectorAll('[data-testid="tracklist-row"]');
-            let totalSec = 0;
-            let count = 0;
-            rows.forEach((row) => {
-              const m = (row.textContent || '').match(/\\b(\\d{1,2}):(\\d{2})\\b/);
-              if (m) {
-                totalSec += parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
-                count++;
-              }
-            });
-            let badge = document.getElementById('__od_sp_queue_dur');
-            if (count > 0 && totalSec > 0) {
-              const mins = Math.round(totalSec / 60);
-              const hrs = Math.floor(mins / 60);
-              const remM = mins % 60;
-              const formatted = hrs > 0 ? (hrs + 'h ' + remM + 'm') : (mins + 'm');
-              if (!badge) {
-                badge = document.createElement('span');
-                badge.id = '__od_sp_queue_dur';
-                badge.style.cssText = 'margin-left:10px;padding:2px 8px;border-radius:999px;background:rgba(29,185,84,0.16);border:1px solid rgba(29,185,84,0.35);color:#1db954;font:600 11px system-ui,sans-serif;vertical-align:middle;';
-                queueHeading.appendChild(badge);
-              }
-              badge.textContent = count + ' tracks · ' + formatted;
+        let badge = document.getElementById('__od_sp_queue_dur');
+        if (!cfg.queueDuration) {
+          if (badge) badge.remove();
+          return;
+        }
+        const queueHeading = Array.from(document.querySelectorAll('h1, h2, h3')).find((h) => /^next (in queue|up)/i.test((h.textContent || '').trim()));
+        if (queueHeading) {
+          const rows = document.querySelectorAll('[data-testid="tracklist-row"]');
+          let totalSec = 0;
+          let count = 0;
+          rows.forEach((row) => {
+            const m = (row.textContent || '').match(/\\b(\\d{1,2}):(\\d{2})\\b/);
+            if (m) {
+              totalSec += parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+              count++;
             }
+          });
+          if (count > 0 && totalSec > 0) {
+            const mins = Math.round(totalSec / 60);
+            const hrs = Math.floor(mins / 60);
+            const remM = mins % 60;
+            const formatted = hrs > 0 ? (hrs + 'h ' + remM + 'm') : (mins + 'm');
+            if (!badge) {
+              badge = document.createElement('span');
+              badge.id = '__od_sp_queue_dur';
+              badge.style.cssText = 'margin-left:10px;padding:2px 8px;border-radius:999px;background:rgba(29,185,84,0.16);border:1px solid rgba(29,185,84,0.35);color:#1db954;font:600 11px system-ui,sans-serif;vertical-align:middle;';
+              queueHeading.appendChild(badge);
+            }
+            badge.textContent = count + ' tracks · ' + formatted;
           }
         }
       };
@@ -2173,11 +1891,10 @@ export function buildV16EnhancementsScript(
     );
     return `(function () {
       window.__odTw16Cfg = {
-        emoteAutocomplete: ${Boolean(powerUps.twitchEmoteAutocomplete)},
         highlights: ${highlights}
       };
 
-      // 1) Chat Keyword Highlights + subtle chime
+      // 1) Chat Keyword Highlights
       const scanChatHighlights = () => {
         const terms = window.__odTw16Cfg && window.__odTw16Cfg.highlights;
         if (!terms || terms.length === 0) return;
@@ -2193,32 +1910,8 @@ export function buildV16EnhancementsScript(
         });
       };
 
-      // 2) BTTV/7TV/FFZ Tab-Autocomplete & Quick Emote Picker
-      const mountEmoteTools = () => {
-        if (!window.__odTw16Cfg || !window.__odTw16Cfg.emoteAutocomplete) return;
-        const input = document.querySelector('[data-a-target="chat-input"]');
-        if (input && !input.__odTabBound) {
-          input.__odTabBound = true;
-          input.addEventListener('keydown', (ev) => {
-            if (ev.key !== 'Tab') return;
-            const emotes = window.__odEmoteMap || {};
-            const names = Object.keys(emotes);
-            if (names.length === 0) return;
-            const text = (input.textContent || input.value || '').trimEnd();
-            const parts = text.split(/\\s+/);
-            const last = parts[parts.length - 1];
-            if (!last || last.length < 2) return;
-            const match = names.find((n) => n.toLowerCase().startsWith(last.toLowerCase()));
-            if (!match) return;
-            ev.preventDefault();
-            ev.stopPropagation();
-            try {
-              document.execCommand('insertText', false, match.slice(last.length) + ' ');
-            } catch {}
-          }, true);
-        }
-
-        // 3) Sync-to-Live edge pill when stream latency drifts
+      // 2) Sync-to-Live edge pill when stream latency drifts
+      const syncLiveEdgePill = () => {
         const video = document.querySelector('video');
         if (video && video.buffered && video.buffered.length > 0) {
           const liveEdge = video.buffered.end(video.buffered.length - 1);
@@ -2247,101 +1940,12 @@ export function buildV16EnhancementsScript(
       };
 
       scanChatHighlights();
-      mountEmoteTools();
+      syncLiveEdgePill();
       if (!window.__odTw16Timer) {
         window.__odTw16Timer = setInterval(() => {
           scanChatHighlights();
-          mountEmoteTools();
+          syncLiveEdgePill();
         }, 2000);
-      }
-    })();`;
-  }
-
-  if (serviceId === 'reddit') {
-    return `(function () {
-      window.__odRd16Cfg = {
-        exactTimestamps: ${Boolean(powerUps.redditExactTimestamps)},
-        killVideoScroll: ${Boolean(powerUps.redditKillVideoScroll)}
-      };
-
-      const VISITED_KEY = '__od_reddit_visited_v1';
-      let visited = new Set();
-      try {
-        const raw = JSON.parse(localStorage.getItem(VISITED_KEY) || '[]');
-        if (Array.isArray(raw)) visited = new Set(raw.slice(-400));
-      } catch {}
-
-      const persistVisited = () => {
-        try { localStorage.setItem(VISITED_KEY, JSON.stringify(Array.from(visited).slice(-400))); } catch {}
-      };
-
-      // Record current thread as visited
-      const postMatch = location.pathname.match(/\\/comments\\/([a-z0-9]+)/i);
-      if (postMatch && !visited.has(postMatch[1])) {
-        visited.add(postMatch[1]);
-        persistVisited();
-      }
-
-      const enhanceReddit = () => {
-        const cfg = window.__odRd16Cfg;
-        if (!cfg) return;
-
-        // 1) Exact Local Hover Timestamps + Visited-Post Dimming
-        if (cfg.exactTimestamps) {
-          document.querySelectorAll('time[datetime]:not([data-od-exact-ts])').forEach((t) => {
-            t.setAttribute('data-od-exact-ts', '1');
-            const dt = new Date(t.getAttribute('datetime') || '');
-            if (!Number.isNaN(dt.getTime())) {
-              t.title = dt.toLocaleString(undefined, {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-                hour: 'numeric',
-                minute: '2-digit'
-              });
-            }
-          });
-
-          const hideRead = document.documentElement.classList.contains('__od-hide-read-posts');
-          document.querySelectorAll('shreddit-post, .thing.link').forEach((post) => {
-            const href = post.getAttribute('permalink') || post.querySelector('a[href*="/comments/"]')?.getAttribute('href') || '';
-            const m = href.match(/\\/comments\\/([a-z0-9]+)/i);
-            if (m && visited.has(m[1])) {
-              post.style.opacity = hideRead ? '' : '0.58';
-              post.style.display = hideRead ? 'none' : '';
-            }
-          });
-
-          if (!location.pathname.includes('/comments/') && visited.size > 0 && !document.getElementById('__od_rd_hide_read') && document.body) {
-            const btn = document.createElement('button');
-            btn.id = '__od_rd_hide_read';
-            btn.type = 'button';
-            btn.textContent = 'Hide Read';
-            btn.style.cssText = 'position:fixed;right:18px;bottom:22px;z-index:9980;border:1px solid rgba(255,255,255,0.18);background:rgba(19,22,27,0.92);color:#f1f3f6;border-radius:999px;padding:6px 12px;font:600 11px system-ui,sans-serif;cursor:pointer;box-shadow:0 6px 18px rgba(0,0,0,0.45);';
-            btn.onclick = () => {
-              const hidden = document.documentElement.classList.toggle('__od-hide-read-posts');
-              btn.textContent = hidden ? 'Show Read' : 'Hide Read';
-              enhanceReddit();
-            };
-            document.body.appendChild(btn);
-          }
-        }
-
-        // 2) Kill Reddit Video Infinite Scroll Hijack
-        if (cfg.killVideoScroll) {
-          document.querySelectorAll('shreddit-player, shreddit-player-2').forEach((pl) => {
-            if (pl.__odKillScroll) return;
-            pl.__odKillScroll = true;
-            pl.addEventListener('wheel', (ev) => {
-              ev.stopPropagation();
-            }, { passive: true });
-          });
-        }
-      };
-
-      enhanceReddit();
-      if (!window.__odRd16Timer) {
-        window.__odRd16Timer = setInterval(enhanceReddit, 2200);
       }
     })();`;
   }

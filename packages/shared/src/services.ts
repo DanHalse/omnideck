@@ -76,30 +76,6 @@ export const DEFAULT_SERVICES: ServiceDefinition[] = [
     zoomFactor: 1.0,
   },
   {
-    id: 'reddit',
-    name: 'Reddit',
-    shortName: 'Reddit',
-    url: 'https://www.reddit.com',
-    mobileUrl: 'https://www.reddit.com',
-    accentColor: '#FF5414',
-    icon: 'reddit',
-    partition: 'reddit',
-    hidden: false,
-    builtIn: true,
-    requiresDrm: false,
-    keepAliveInBackground: false,
-    mobileUserAgentMode: 'mobile',
-    allowedAuthHosts: [
-      'www.reddit.com',
-      'old.reddit.com',
-      'sh.reddit.com',
-      'oauth.reddit.com',
-      'accounts.google.com',
-      'appleid.apple.com',
-    ],
-    zoomFactor: 1.0,
-  },
-  {
     id: 'audible',
     name: 'Audible',
     shortName: 'Audible',
@@ -236,7 +212,7 @@ export const DESKTOP_LINUX_CHROME_UA =
   'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.7103.60 Safari/537.36';
 
 /**
- * Builds a direct search URL (or subreddit jump) for any built-in or custom OmniDeck service.
+ * Builds a direct search URL for any built-in or custom OmniDeck service.
  */
 export function buildServiceSearchUrl(serviceId: string, rawQuery: string, fallbackUrl?: string): string {
   const q = rawQuery.trim();
@@ -252,13 +228,6 @@ export function buildServiceSearchUrl(serviceId: string, rawQuery: string, fallb
       return `https://www.twitch.tv/search?term=${encoded}`;
     case 'spotify':
       return `https://open.spotify.com/search/${encoded}`;
-    case 'reddit': {
-      const subMatch = q.match(/^r\/([a-zA-Z0-9_]+)$/);
-      if (subMatch) {
-        return `https://www.reddit.com/r/${subMatch[1]}/`;
-      }
-      return `https://www.reddit.com/search/?q=${encoded}`;
-    }
     case 'audible':
       return `https://www.audible.com/search?keywords=${encoded}`;
     default:
@@ -268,7 +237,7 @@ export function buildServiceSearchUrl(serviceId: string, rawQuery: string, fallb
 
 /**
  * Matches an outgoing URL to another OmniDeck service for Smart Cross-App Link Routing
- * (e.g., clicking a YouTube/Spotify/Twitch link inside Reddit opens it directly in its own tab).
+ * (e.g., clicking a Spotify, YouTube, or Twitch link opens it directly in its own tab).
  * Never hijacks OAuth/login endpoints or same-service links.
  */
 export function matchServiceForUrl(
@@ -319,8 +288,6 @@ export function matchServiceForUrl(
     matchedId = 'twitch';
   } else if (host === 'open.spotify.com' || host === 'spotify.link') {
     matchedId = 'spotify';
-  } else if (host === 'reddit.com' || host === 'www.reddit.com' || host === 'old.reddit.com' || host === 'redd.it') {
-    matchedId = 'reddit';
   } else if (host === 'audible.com' || host === 'www.audible.com' || host.endsWith('.audible.com')) {
     matchedId = 'audible';
   }

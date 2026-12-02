@@ -26,7 +26,7 @@ describe('ConfigStore atomic disk persistence', () => {
     const file = path.join(dir, 'omnideck-config.json');
 
     const store1 = new ConfigStore(file);
-    expect(store1.get().services).toHaveLength(6);
+    expect(store1.get().services).toHaveLength(5);
     expect(fs.existsSync(file)).toBe(true);
 
     store1.set({
@@ -52,7 +52,7 @@ describe('ConfigStore atomic disk persistence', () => {
     fs.writeFileSync(file, '{not valid json', 'utf-8');
 
     const store = new ConfigStore(file);
-    expect(store.get().services).toHaveLength(6);
+    expect(store.get().services).toHaveLength(5);
     expect(store.get().activeServiceId).toBe('youtube');
   });
 });

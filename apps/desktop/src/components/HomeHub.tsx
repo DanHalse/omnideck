@@ -113,9 +113,7 @@ export function HomeHub({
   const handleSearchSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (!query.trim()) return;
-    const trimmed = query.trim();
-    const target = trimmed.startsWith('r/') ? 'reddit' : searchTargetId;
-    onSearchInService(target, trimmed);
+    onSearchInService(searchTargetId, query.trim());
     setQuery('');
   };
 
@@ -149,7 +147,7 @@ export function HomeHub({
             <input
               type="text"
               className="home-search__input"
-              placeholder="Search videos, songs, streams, audiobooks, or type r/subreddit…"
+              placeholder="Search videos, songs, live streams, or audiobooks across your apps…"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
@@ -406,14 +404,14 @@ export function HomeHub({
               <h2 className="section-label" style={{ margin: 0 }}>
                 Pinned Favorites
               </h2>
-              <span className="setting-row__desc">Pin any stream, subreddit, or book via the star icon</span>
+              <span className="setting-row__desc">Pin any stream, playlist, or book via the star icon</span>
             </div>
 
             {pinnedFavorites.length === 0 ? (
               <div className="home-empty">
                 <StarIcon size={16} />
                 <span>
-                  No pinned favorites yet. Open any YouTube channel, Twitch streamer, subreddit,
+                  No pinned favorites yet. Open any YouTube channel, Twitch streamer,
                   Spotify playlist, or Audible book and click the <strong>Pin</strong> star.
                 </span>
               </div>
@@ -471,7 +469,7 @@ export function HomeHub({
               <div className="home-empty">
                 <TimerIcon size={16} />
                 <span>
-                  Videos, streams, albums, subreddits, and audiobooks you open appear here for
+                  Videos, live streams, albums, and audiobooks you open appear here for
                   1-click resume.
                 </span>
               </div>

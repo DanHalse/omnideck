@@ -53,7 +53,6 @@ import {
 import {
   buildAudiblePowerUpScript,
   buildDeArrowInjector,
-  buildRedditPowerUpScript,
   buildRestoreHibernateStateScript,
   buildSponsorSegmentsInjector,
   buildSpotifyPowerUpScript,
@@ -110,6 +109,7 @@ export class ViewManager {
   private readonly views = new Map<string, WebContentsView>();
   private readonly viewPartitions = new Map<string, string>();
   private readonly webContentsToService = new Map<number, string>();
+  private readonly insertedCssKeys = new Map<number, string>();
   private readonly runtime = new Map<string, ServiceRuntimeState>();
   private readonly mediaMeta = new Map<string, MediaMeta>();
   private readonly pollingMetaServiceIds = new Set<string>();
@@ -203,20 +203,42 @@ export class ViewManager {
     this.aiSlopChecker = checker;
   }
 
+  private applyPolishCssToWebContents(serviceId: string, wc: Electron.WebContents): void {
+    if (wc.isDestroyed()) return;
+    const wcId = wc.id;
+    const prevKey = this.insertedCssKeys.get(wcId);
+    if (!this.config.settings.nativePolishCss) {
+      if (prevKey) {
+        this.insertedCssKeys.delete(wcId);
+        void wc.removeInsertedCSS(prevKey).catch(() => {});
+      }
+      return;
+    }
+
+    const css = buildNativePolishCss(
+      serviceId,
+      this.config.settings.skin,
+      this.config.settings.powerUps,
+    );
+    void wc
+      .insertCSS(css)
+      .then((newKey) => {
+        if (wc.isDestroyed()) return;
+        const currentPrev = this.insertedCssKeys.get(wcId);
+        this.insertedCssKeys.set(wcId, newKey);
+        if (currentPrev && currentPrev !== newKey) {
+          void wc.removeInsertedCSS(currentPrev).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }
+
   reapplySkinsToAllViews(): void {
-    if (!this.config.settings.nativePolishCss) return;
-    const skin = this.config.settings.skin;
-    const powerUps = this.config.settings.powerUps;
     for (const [serviceId, view] of this.views.entries()) {
-      if (view.webContents.isDestroyed()) continue;
-      void view.webContents
-        .insertCSS(buildNativePolishCss(serviceId, skin, powerUps))
-        .catch(() => {});
+      this.applyPolishCssToWebContents(serviceId, view.webContents);
     }
     if (this.audiblePlayerView && !this.audiblePlayerView.webContents.isDestroyed()) {
-      void this.audiblePlayerView.webContents
-        .insertCSS(buildNativePolishCss('audible', skin, powerUps))
-        .catch(() => {});
+      this.applyPolishCssToWebContents('audible', this.audiblePlayerView.webContents);
     }
   }
 
@@ -443,6 +465,7 @@ export class ViewManager {
     const prevNav = this.config.settings.navPosition;
     const prevChrome = this.config.settings.appChromeMode;
     const prevBgAudio = this.config.settings.backgroundAudioEnabled;
+    const prevPolishCss = this.config.settings.nativePolishCss;
     const prevPowerUps = this.config.settings.powerUps;
     const prevEq = this.config.settings.equalizer;
     const prevAudioFocus = this.config.settings.audioFocusMode;
@@ -490,6 +513,10 @@ export class ViewManager {
       }
     }
 
+    if (prevPolishCss !== nextConfig.settings.nativePolishCss) {
+      this.reapplySkinsToAllViews();
+    }
+
     // Re-apply Power-Ups live whenever any Power-Up toggle changed
     if (JSON.stringify(prevPowerUps) !== JSON.stringify(nextConfig.settings.powerUps)) {
       if (
@@ -502,26 +529,6 @@ export class ViewManager {
         const view = this.views.get(svc.id);
         if (view && !view.webContents.isDestroyed()) {
           this.applyPowerUpsToView(svc, view);
-        }
-      }
-      // If user toggled Old Reddit on/off while Reddit is mounted, reload to switch host cleanly
-      if (prevPowerUps.redditUseOldReddit !== nextConfig.settings.powerUps.redditUseOldReddit) {
-        const redditView = this.views.get('reddit');
-        if (redditView && !redditView.webContents.isDestroyed()) {
-          const cur = redditView.webContents.getURL();
-          if (cur) {
-            try {
-              const parsed = new URL(cur);
-              if (parsed.hostname.includes('reddit.com')) {
-                parsed.hostname = nextConfig.settings.powerUps.redditUseOldReddit
-                  ? 'old.reddit.com'
-                  : 'www.reddit.com';
-                void redditView.webContents.loadURL(parsed.toString()).catch(() => {});
-              }
-            } catch {
-              // ignore
-            }
-          }
         }
       }
       // If user disabled Audible docked player while open, close dock cleanly
@@ -1527,11 +1534,7 @@ export class ViewManager {
     if (wc.isDestroyed()) return;
     const powerUps = this.config.settings.powerUps;
 
-    if (this.config.settings.nativePolishCss) {
-      void wc
-        .insertCSS(buildNativePolishCss(service.id, this.config.settings.skin, powerUps))
-        .catch(() => {});
-    }
+    this.applyPolishCssToWebContents(service.id, wc);
 
     if (service.id === 'youtube' || service.id === 'youtube-music') {
       void wc
@@ -1539,8 +1542,6 @@ export class ViewManager {
         .catch(() => {});
     } else if (service.id === 'twitch') {
       void wc.executeJavaScript(buildTwitchPowerUpScript(powerUps), true).catch(() => {});
-    } else if (service.id === 'reddit') {
-      void wc.executeJavaScript(buildRedditPowerUpScript(powerUps), true).catch(() => {});
     } else if (service.id === 'spotify') {
       void wc.executeJavaScript(buildSpotifyPowerUpScript(powerUps), true).catch(() => {});
     } else if (service.id === 'audible') {
@@ -1675,11 +1676,8 @@ export class ViewManager {
 
     wc.on('did-finish-load', () => {
       if (wc.isDestroyed()) return;
-      if (this.config.settings.nativePolishCss) {
-        void wc
-          .insertCSS(buildNativePolishCss('audible', this.config.settings.skin, this.config.settings.powerUps))
-          .catch(() => {});
-      }
+      this.insertedCssKeys.delete(wc.id);
+      this.applyPolishCssToWebContents('audible', wc);
       void wc
         .executeJavaScript(buildAudiblePowerUpScript(this.config.settings.powerUps), true)
         .catch(() => {});
@@ -1731,6 +1729,7 @@ export class ViewManager {
     const view = this.audiblePlayerView;
     if (!view) return;
     this.webContentsToService.delete(view.webContents.id);
+    this.insertedCssKeys.delete(view.webContents.id);
     if (this.audiblePlayerAttached && !this.mainWindow.isDestroyed()) {
       try {
         this.mainWindow.contentView.removeChildView(view);
@@ -1817,6 +1816,7 @@ export class ViewManager {
 
     wc.on('did-finish-load', () => {
       if (wc.isDestroyed()) return;
+      this.insertedCssKeys.delete(wc.id);
       if (service.id === 'youtube') {
         this.lastYtEnrichVideoId = '';
       }
@@ -1997,7 +1997,7 @@ export class ViewManager {
         };
       }
 
-      // Smart Cross-App Link Routing for new-tab links (e.g. Reddit -> YouTube/Twitch/Spotify)
+      // Smart Cross-App Link Routing for new-tab links (e.g. Twitch/YouTube -> Spotify/Audible)
       if (this.config.settings.smartLinkRouting) {
         const matched = matchServiceForUrl(url, this.config.services, service.id);
         if (matched) {
@@ -2230,6 +2230,7 @@ export class ViewManager {
     if (!view) return;
 
     this.webContentsToService.delete(view.webContents.id);
+    this.insertedCssKeys.delete(view.webContents.id);
 
     if (this.attachedViewIds.has(serviceId)) {
       try {

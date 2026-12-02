@@ -61,7 +61,8 @@ export function buildSetVolumeScript(volume: number): string {
             this.__odSiteVol = clamped;
             const curScale = typeof window.__omnideckVolumeScale === 'number' ? window.__omnideckVolumeScale : 1;
             const curDuck = typeof window.__omnideckDuckFactor === 'number' ? window.__omnideckDuckFactor : 1;
-            window.__omnideckNativeVolSet.call(this, Math.min(1, Math.max(0, clamped * curScale * curDuck)));
+            const curFade = typeof window.__omnideckFadeFactor === 'number' ? window.__omnideckFadeFactor : 1;
+            window.__omnideckNativeVolSet.call(this, Math.min(1, Math.max(0, clamped * curScale * curDuck * curFade)));
           }
         });
       }
@@ -73,13 +74,14 @@ export function buildSetVolumeScript(volume: number): string {
         const nativeGet = window.__omnideckNativeVolGet;
         const nativeSet = window.__omnideckNativeVolSet;
         const curDuck = typeof window.__omnideckDuckFactor === 'number' ? window.__omnideckDuckFactor : 1;
+        const curFade = typeof window.__omnideckFadeFactor === 'number' ? window.__omnideckFadeFactor : 1;
         if (nativeGet && nativeSet) {
           if (typeof el.__odSiteVol !== 'number') {
             el.__odSiteVol = nativeGet.call(el);
           }
-          nativeSet.call(el, Math.min(1, Math.max(0, el.__odSiteVol * scale * curDuck)));
+          nativeSet.call(el, Math.min(1, Math.max(0, el.__odSiteVol * scale * curDuck * curFade)));
         } else if (typeof el.volume === 'number') {
-          el.volume = scale * curDuck;
+          el.volume = scale * curDuck * curFade;
         }
       } catch {}
     };

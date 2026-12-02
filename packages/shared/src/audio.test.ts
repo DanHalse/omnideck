@@ -166,11 +166,10 @@ describe('v1.4.0 audio, lyrics, AI & listening stats utilities', () => {
     expect(exported.config.settings.integrations.discordRpcEnabled).toBe(true);
   });
 
-  it('generates Reddit mobile anti-app-nag and Spotify mobile responsive drawer scripts', () => {
-    const redditScript = buildMobilePowerUpsScript('reddit', DEFAULT_POWER_UPS);
-    expect(redditScript).toContain('__od_reddit_mobile_anti_xpromo');
-    expect(redditScript).toContain('xpromo-app-selector');
-    expect(redditScript).toContain('unlockScroll');
+  it('generates YouTube mobile Return Dislike and Spotify mobile responsive drawer scripts', () => {
+    const ytScript = buildMobilePowerUpsScript('youtube', DEFAULT_POWER_UPS);
+    expect(ytScript).toContain('__odApplyMobileRyd');
+    expect(ytScript).toContain('__od_unified_skin_css');
 
     const spotifyScript = buildMobilePowerUpsScript('spotify', DEFAULT_POWER_UPS);
     expect(spotifyScript).toContain('__od_spotify_mobile_css');

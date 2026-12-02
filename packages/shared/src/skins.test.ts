@@ -13,8 +13,8 @@ import {
 } from './index.js';
 
 describe('Unified Skin Engine & Phase 1–3 Shared Logic', () => {
-  it('generates valid per-app CSS across all 5 skin presets and 6 services', () => {
-    const services = ['youtube', 'youtube-music', 'spotify', 'twitch', 'reddit', 'audible'];
+  it('generates valid per-app CSS across all 5 skin presets and 5 core services', () => {
+    const services = ['youtube', 'youtube-music', 'spotify', 'twitch', 'audible'];
     for (const preset of SKIN_PRESET_LIST) {
       for (const svc of services) {
         const css = buildUnifiedSkinCss(svc, preset.id, DEFAULT_POWER_UPS);
@@ -22,13 +22,10 @@ describe('Unified Skin Engine & Phase 1–3 Shared Logic', () => {
       }
     }
 
-    // Audible Dark Mode activates on dark skins
+    // Audible Dark Mode & Sponsored Product ad blockers activate on dark skins
     const audibleDark = buildUnifiedSkinCss('audible', 'oled', DEFAULT_POWER_UPS);
     expect(audibleDark).toContain('OmniDeck Native Dark Mode for Audible');
-
-    // Reddit Apollo-style color-coded depth bars activate
-    const redditCss = buildUnifiedSkinCss('reddit', 'catppuccin', DEFAULT_POWER_UPS);
-    expect(redditCss).toContain('shreddit-comment[depth="1"]');
+    expect(audibleDark).toContain('adbl-sponsored-banner');
 
     // YouTube Music Soft Daylight theme activates on daylight skin
     const ytmLight = buildUnifiedSkinCss('youtube-music', 'daylight', DEFAULT_POWER_UPS);
@@ -36,7 +33,7 @@ describe('Unified Skin Engine & Phase 1–3 Shared Logic', () => {
   });
 
   it('produces syntactically valid JS in buildMobilePowerUpsScript across all services and skins', () => {
-    const services = ['youtube', 'youtube-music', 'spotify', 'twitch', 'reddit', 'audible'];
+    const services = ['youtube', 'youtube-music', 'spotify', 'twitch', 'audible'];
     for (const svc of services) {
       const script = buildMobilePowerUpsScript(svc, DEFAULT_POWER_UPS, 'nord');
       expect(() => new Function(script)).not.toThrow();

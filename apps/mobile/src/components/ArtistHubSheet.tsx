@@ -273,14 +273,6 @@ export function ArtistHubSheet({
                       Watch Live on YouTube
                     </Text>
                   </Pressable>
-                  <Pressable
-                    onPress={() => jumpAndClose('reddit', dossier.artistName)}
-                    style={[styles.actionBtn, { backgroundColor: palette.surface, borderColor: palette.border }]}
-                  >
-                    <Text style={{ color: palette.inkPrimary, fontWeight: '600', fontSize: 12.5 }}>
-                      Discuss on Reddit
-                    </Text>
-                  </Pressable>
                 </View>
               </View>
             ) : tab === 'bands' && dossier ? (
@@ -368,14 +360,6 @@ export function ArtistHubSheet({
                                   >
                                     <Text style={{ color: palette.inkPrimary, fontWeight: '600', fontSize: 12 }}>
                                       Live YT
-                                    </Text>
-                                  </Pressable>
-                                  <Pressable
-                                    onPress={() => jumpAndClose('reddit', band.name)}
-                                    style={[styles.actionBtn, { backgroundColor: palette.chrome, borderColor: palette.border }]}
-                                  >
-                                    <Text style={{ color: palette.inkPrimary, fontWeight: '600', fontSize: 12 }}>
-                                      Reddit
                                     </Text>
                                   </Pressable>
                                 </View>

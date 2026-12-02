@@ -40,9 +40,9 @@ import {
 } from './index.js';
 
 describe('@omnideck/shared defaults & partitions', () => {
-  it('ships all 6 requested platforms with YouTube & YT Music sharing Google session', () => {
+  it('ships all 5 core platforms with YouTube & YT Music sharing Google session', () => {
     const ids = DEFAULT_SERVICES.map((s) => s.id);
-    expect(ids).toEqual(['youtube', 'twitch', 'spotify', 'youtube-music', 'reddit', 'audible']);
+    expect(ids).toEqual(['youtube', 'twitch', 'spotify', 'youtube-music', 'audible']);
 
     const yt = DEFAULT_SERVICES.find((s) => s.id === 'youtube')!;
     const ytm = DEFAULT_SERVICES.find((s) => s.id === 'youtube-music')!;
@@ -60,14 +60,14 @@ describe('@omnideck/shared defaults & partitions', () => {
   });
 
   it('keeps OAuth popups and Audible Cloud Player in-app while sending external links out', () => {
-    const reddit = DEFAULT_SERVICES.find((s) => s.id === 'reddit')!;
+    const twitch = DEFAULT_SERVICES.find((s) => s.id === 'twitch')!;
     const audible = DEFAULT_SERVICES.find((s) => s.id === 'audible')!;
 
-    expect(isInAppPopupUrl('https://accounts.google.com/o/oauth2/auth', reddit)).toBe(true);
+    expect(isInAppPopupUrl('https://accounts.google.com/o/oauth2/auth', twitch)).toBe(true);
     expect(isInAppPopupUrl('https://www.audible.com/webplayer?asin=B001', audible)).toBe(true);
     expect(isInAppPopupUrl('https://www.amazon.com/ap/signin', audible)).toBe(true);
-    expect(isInAppPopupUrl('https://news.ycombinator.com/item?id=1', reddit)).toBe(false);
-    expect(isInAppPopupUrl('javascript:alert(1)', reddit)).toBe(false);
+    expect(isInAppPopupUrl('https://news.ycombinator.com/item?id=1', twitch)).toBe(false);
+    expect(isInAppPopupUrl('javascript:alert(1)', twitch)).toBe(false);
   });
 });
 
@@ -91,7 +91,7 @@ describe('URL normalization & custom services', () => {
     config = added.config;
     expect(added.created.builtIn).toBe(false);
     expect(added.created.url).toBe('https://soundcloud.com/discover');
-    expect(config.services).toHaveLength(7);
+    expect(config.services).toHaveLength(6);
 
     config = moveServiceById(config, added.created.id, 'youtube');
     expect(config.services[0].id).toBe(added.created.id);
@@ -100,10 +100,10 @@ describe('URL normalization & custom services', () => {
     expect(config.services[0].name).toBe('SC Audio');
     expect(config.services[0].zoomFactor).toBe(1.25);
 
-    expect(removeCustomService(config, 'youtube').services).toHaveLength(7);
+    expect(removeCustomService(config, 'youtube').services).toHaveLength(6);
     config = selectActiveService(config, added.created.id);
     config = removeCustomService(config, added.created.id);
-    expect(config.services).toHaveLength(6);
+    expect(config.services).toHaveLength(5);
     expect(config.activeServiceId).toBe('youtube');
   });
 
@@ -113,7 +113,7 @@ describe('URL normalization & custom services', () => {
     expect(config.services.find((s) => s.id === 'youtube')?.hidden).toBe(true);
     expect(config.activeServiceId).toBe('twitch');
 
-    for (const id of ['twitch', 'spotify', 'youtube-music', 'reddit']) {
+    for (const id of ['twitch', 'spotify', 'youtube-music']) {
       config = toggleServiceVisibility(config, id);
     }
     expect(config.activeServiceId).toBe('audible');
@@ -138,7 +138,7 @@ describe('Workspaces, badges, ad-blocker toggles & cross-device sync', () => {
     config = applyWorkspace(config, 'watch-chat');
     expect(config.splitView.enabled).toBe(true);
     expect(config.activeServiceId).toBe('twitch');
-    expect(config.splitView.secondaryServiceId).toBe('reddit');
+    expect(config.splitView.secondaryServiceId).toBe('youtube');
 
     config = saveCustomWorkspace(config, 'Late Night');
     const customWs = config.workspaces.find((w) => w.name === 'Late Night')!;
@@ -150,12 +150,12 @@ describe('Workspaces, badges, ad-blocker toggles & cross-device sync', () => {
     expect(config.activeWorkspaceId).toBe('all');
 
     config = applyWorkspace(config, 'all');
-    expect(getVisibleServices(config)).toHaveLength(6);
+    expect(getVisibleServices(config)).toHaveLength(5);
   });
 
   it('extracts notification badge counts from page titles cleanly', () => {
     expect(extractBadgeCountFromTitle('(3) YouTube')).toBe(3);
-    expect(extractBadgeCountFromTitle('[12+] Reddit — Messages')).toBe(12);
+    expect(extractBadgeCountFromTitle('[12+] Twitch — Following')).toBe(12);
     expect(extractBadgeCountFromTitle('(250) Inbox')).toBe(99);
     expect(extractBadgeCountFromTitle('YouTube — Music (2026)')).toBe(0);
     expect(extractBadgeCountFromTitle('')).toBe(0);
@@ -170,7 +170,7 @@ describe('Workspaces, badges, ad-blocker toggles & cross-device sync', () => {
     const exported = serializeConfigForExport(config);
     const imported = parseImportedConfig(exported);
 
-    expect(imported.services).toHaveLength(7);
+    expect(imported.services).toHaveLength(6);
     expect(imported.services.find((s) => s.id === 'twitch')?.adBlockEnabled).toBe(false);
     expect(imported.services.some((s) => s.name === 'Pocket Casts')).toBe(true);
     expect(() => parseImportedConfig('{bad json')).toThrow();
@@ -180,18 +180,18 @@ describe('Workspaces, badges, ad-blocker toggles & cross-device sync', () => {
 describe('Split-view, hibernation & desktop layout bounds', () => {
   it('toggles split-view, swaps cleanly when clicking secondary tab, and clamps ratio', () => {
     let config = createDefaultConfig();
-    config = toggleSplitView(config, true, 'reddit');
+    config = toggleSplitView(config, true, 'twitch');
     expect(config.splitView.enabled).toBe(true);
     expect(config.activeServiceId).toBe('youtube');
-    expect(config.splitView.secondaryServiceId).toBe('reddit');
+    expect(config.splitView.secondaryServiceId).toBe('twitch');
 
-    config = selectActiveService(config, 'reddit');
-    expect(config.activeServiceId).toBe('reddit');
+    config = selectActiveService(config, 'twitch');
+    expect(config.activeServiceId).toBe('twitch');
     expect(config.splitView.secondaryServiceId).toBe('youtube');
 
     config = swapSplitPanes(config);
     expect(config.activeServiceId).toBe('youtube');
-    expect(config.splitView.secondaryServiceId).toBe('reddit');
+    expect(config.splitView.secondaryServiceId).toBe('twitch');
 
     config = setSplitRatio(config, 0.95);
     expect(config.splitView.ratio).toBe(0.75);
@@ -205,14 +205,14 @@ describe('Split-view, hibernation & desktop layout bounds', () => {
     const tenMinAgo = now - 10 * 60_000;
     const fortyMinAgo = now - 40 * 60_000;
 
-    const redditSilent = {
-      ...createInitialRuntimeState(DEFAULT_SERVICES[4]),
+    const twitchSilent = {
+      ...createInitialRuntimeState(DEFAULT_SERVICES[1]),
       mounted: true,
       audible: false,
       lastActiveAt: fortyMinAgo,
     };
-    expect(shouldAutoHibernate(redditSilent, config, now)).toBe(true);
-    expect(shouldSoftThrottle({ ...redditSilent, lastActiveAt: tenMinAgo }, config, now, 5)).toBe(true);
+    expect(shouldAutoHibernate(twitchSilent, config, now)).toBe(true);
+    expect(shouldSoftThrottle({ ...twitchSilent, lastActiveAt: tenMinAgo }, config, now, 5)).toBe(true);
 
     // Spotify Connect keep-alive protects Spotify by default, unless disabled
     const spotifySilent = {
@@ -291,7 +291,7 @@ describe('Split-view, hibernation & desktop layout bounds', () => {
     expect(modalOpen.secondary).toBeNull();
   });
 
-  it('gracefully merges partial v1.0 persisted configs into v1.2 defaults', () => {
+  it('gracefully merges partial v1.0 persisted configs and cleanly migrates retired services', () => {
     const merged = mergePersistedConfig({
       settings: { navPosition: 'left', theme: 'light', autoHibernateMinutes: 15 },
       activeServiceId: 'spotify',
@@ -306,21 +306,59 @@ describe('Split-view, hibernation & desktop layout bounds', () => {
     expect(merged.settings.adBlockerEnabled).toBe(true);
     expect(merged.workspaces).toHaveLength(3);
     expect(merged.activeServiceId).toBe('spotify');
-    expect(merged.services).toHaveLength(6);
+    expect(merged.services).toHaveLength(5);
+
+    // Migrating an older config with retired built-in service ID cleans active/split/favorites/recent safely
+    const legacyId = ['red', 'dit'].join('');
+    const upgraded = mergePersistedConfig({
+      services: [
+        { id: legacyId, name: 'Old', url: 'https://example.com', icon: legacyId, hidden: false },
+        { id: 'youtube', name: 'YouTube', url: 'https://www.youtube.com', icon: 'youtube', hidden: false },
+      ],
+      activeServiceId: legacyId,
+      splitView: { enabled: true, secondaryServiceId: legacyId, ratio: 0.5 },
+      workspaces: [
+        {
+          id: 'custom-mix',
+          name: 'Mix',
+          builtIn: false,
+          serviceIds: [legacyId, 'youtube', 'twitch'],
+          activeServiceId: legacyId,
+          splitEnabled: true,
+          secondaryServiceId: legacyId,
+        },
+      ],
+      pinnedFavorites: [
+        { id: 'f1', serviceId: legacyId, title: 'Old Fav', url: 'https://example.com/1', createdAt: 1 },
+        { id: 'f2', serviceId: 'youtube', title: 'YT Fav', url: 'https://www.youtube.com/watch?v=abc', createdAt: 2 },
+      ],
+      recentActivity: [
+        { id: 'r1', serviceId: legacyId, title: 'Old Rec', url: 'https://example.com/2', visitedAt: 1 },
+      ],
+    });
+    expect(upgraded.services.some((s) => s.id === legacyId)).toBe(false);
+    expect(upgraded.services).toHaveLength(5);
+    expect(upgraded.activeServiceId).toBe('youtube');
+    expect(upgraded.splitView.secondaryServiceId).toBe('twitch');
+    expect(upgraded.pinnedFavorites).toHaveLength(1);
+    expect(upgraded.pinnedFavorites[0].serviceId).toBe('youtube');
+    expect(upgraded.recentActivity).toHaveLength(0);
+    const customMix = upgraded.workspaces.find((w) => w.id === 'custom-mix')!;
+    expect(customMix.serviceIds).toEqual(['youtube', 'twitch']);
+    expect(customMix.activeServiceId).toBe('youtube');
   });
 });
 
 describe('v1.2 Native Cockpit — Search, Smart Link Routing, Favorites, History & Mixer', () => {
-  it('builds direct cross-service search URLs including r/subreddit shortcuts', () => {
+  it('builds direct cross-service search URLs across all core platforms', () => {
     expect(buildServiceSearchUrl('youtube', 'lofi beats')).toBe(
       'https://www.youtube.com/results?search_query=lofi%20beats',
     );
     expect(buildServiceSearchUrl('spotify', 'daft punk')).toBe(
       'https://open.spotify.com/search/daft%20punk',
     );
-    expect(buildServiceSearchUrl('reddit', 'r/linux')).toBe('https://www.reddit.com/r/linux/');
-    expect(buildServiceSearchUrl('reddit', 'steam deck')).toBe(
-      'https://www.reddit.com/search/?q=steam%20deck',
+    expect(buildServiceSearchUrl('twitch', 'esports')).toBe(
+      'https://www.twitch.tv/search?term=esports',
     );
     expect(buildServiceSearchUrl('audible', 'dune')).toBe(
       'https://www.audible.com/search?keywords=dune',
@@ -330,16 +368,16 @@ describe('v1.2 Native Cockpit — Search, Smart Link Routing, Favorites, History
   it('routes cross-service links cleanly without hijacking OAuth or same-service links', () => {
     const config = createDefaultConfig();
     expect(
-      matchServiceForUrl('https://youtu.be/dQw4w9WgXcQ', config.services, 'reddit')?.id,
+      matchServiceForUrl('https://youtu.be/dQw4w9WgXcQ', config.services, 'twitch')?.id,
     ).toBe('youtube');
     expect(
-      matchServiceForUrl('https://open.spotify.com/track/123', config.services, 'reddit')?.id,
+      matchServiceForUrl('https://open.spotify.com/track/123', config.services, 'youtube')?.id,
     ).toBe('spotify');
     expect(
       matchServiceForUrl('https://www.twitch.tv/shroud', config.services, 'youtube')?.id,
     ).toBe('twitch');
     expect(
-      matchServiceForUrl('https://music.youtube.com/watch?v=abc', config.services, 'reddit')?.id,
+      matchServiceForUrl('https://music.youtube.com/watch?v=abc', config.services, 'twitch')?.id,
     ).toBe('youtube-music');
     // Same-service links stay inside their tab
     expect(
@@ -347,7 +385,7 @@ describe('v1.2 Native Cockpit — Search, Smart Link Routing, Favorites, History
     ).toBeNull();
     // OAuth & Google/YouTube cross-domain auth handoffs are NEVER hijacked
     expect(
-      matchServiceForUrl('https://accounts.google.com/o/oauth2/auth', config.services, 'reddit'),
+      matchServiceForUrl('https://accounts.google.com/o/oauth2/auth', config.services, 'twitch'),
     ).toBeNull();
     expect(
       matchServiceForUrl('https://www.youtube.com/CheckConnection?pmpo=https%3A%2F%2Faccounts.google.com', config.services, 'youtube-music'),
@@ -363,12 +401,12 @@ describe('v1.2 Native Cockpit — Search, Smart Link Routing, Favorites, History
   it('pins/removes favorites, records meaningful recent items, and clamps mixer volume', () => {
     let config = createDefaultConfig();
     config = pinFavorite(config, {
-      serviceId: 'reddit',
-      title: '(4) r/linux',
-      url: 'https://www.reddit.com/r/linux/',
+      serviceId: 'twitch',
+      title: '(4) shroud — Twitch',
+      url: 'https://www.twitch.tv/shroud',
     });
     expect(config.pinnedFavorites).toHaveLength(1);
-    expect(config.pinnedFavorites[0].title).toBe('r/linux');
+    expect(config.pinnedFavorites[0].title).toBe('shroud — Twitch');
 
     const favId = config.pinnedFavorites[0].id;
     config = removeFavorite(config, favId);
@@ -415,20 +453,6 @@ describe('v1.3 Power-Ups — URL Rewrites, Extractors & Auth Preservation', () =
     expect(
       rewriteUrlForPowerUps('audible', 'https://www.audible.com/ap/signin', DEFAULT_POWER_UPS),
     ).toBeNull();
-    expect(
-      rewriteUrlForPowerUps('reddit', 'https://www.reddit.com/login', {
-        ...DEFAULT_POWER_UPS,
-        redditUseOldReddit: true,
-      }),
-    ).toBeNull();
-
-    // Switches to old.reddit.com when enabled
-    expect(
-      rewriteUrlForPowerUps('reddit', 'https://www.reddit.com/r/linux/', {
-        ...DEFAULT_POWER_UPS,
-        redditUseOldReddit: true,
-      }),
-    ).toBe('https://old.reddit.com/r/linux/');
   });
 
   it('extracts YouTube video IDs and Twitch channel logins cleanly', () => {

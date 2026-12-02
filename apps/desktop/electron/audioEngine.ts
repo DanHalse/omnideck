@@ -211,7 +211,8 @@ export function buildDuckFactorScript(targetFactor: number, rampMs = 380): strin
             this.__odSiteVol = clamped;
             const curScale = typeof window.__omnideckVolumeScale === 'number' ? window.__omnideckVolumeScale : 1;
             const curDuck = typeof window.__omnideckDuckFactor === 'number' ? window.__omnideckDuckFactor : 1;
-            window.__omnideckNativeVolSet.call(this, Math.min(1, Math.max(0, clamped * curScale * curDuck)));
+            const curFade = typeof window.__omnideckFadeFactor === 'number' ? window.__omnideckFadeFactor : 1;
+            window.__omnideckNativeVolSet.call(this, Math.min(1, Math.max(0, clamped * curScale * curDuck * curFade)));
           }
         });
       }
@@ -220,6 +221,7 @@ export function buildDuckFactorScript(targetFactor: number, rampMs = 380): strin
     const applyFactor = (factor) => {
       window.__omnideckDuckFactor = factor;
       const curScale = typeof window.__omnideckVolumeScale === 'number' ? window.__omnideckVolumeScale : 1;
+      const curFade = typeof window.__omnideckFadeFactor === 'number' ? window.__omnideckFadeFactor : 1;
       const nativeGet = window.__omnideckNativeVolGet;
       const nativeSet = window.__omnideckNativeVolSet;
       document.querySelectorAll('audio, video').forEach((el) => {
@@ -228,7 +230,7 @@ export function buildDuckFactorScript(targetFactor: number, rampMs = 380): strin
             if (typeof el.__odSiteVol !== 'number') {
               el.__odSiteVol = nativeGet.call(el);
             }
-            nativeSet.call(el, Math.min(1, Math.max(0, el.__odSiteVol * curScale * factor)));
+            nativeSet.call(el, Math.min(1, Math.max(0, el.__odSiteVol * curScale * factor * curFade)));
           }
         } catch {}
       });

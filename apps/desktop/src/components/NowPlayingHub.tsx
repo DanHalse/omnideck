@@ -431,13 +431,6 @@ export function NowPlayingHub({
           </button>
           <button
             type="button"
-            className="pill-btn"
-            onClick={() => onSearchInService('reddit', dossier.artistName)}
-          >
-            Discuss on Reddit
-          </button>
-          <button
-            type="button"
             className="pill-btn pill-btn--danger"
             title="Add this artist to OmniDeck Trashbin — auto-skips whenever they play"
             onClick={() => onBlockMusic({ kind: 'artist', value: dossier.artistName })}
@@ -577,13 +570,6 @@ export function NowPlayingHub({
                             onClick={() => onSearchInService('youtube', `${band.name} live`)}
                           >
                             Live on YouTube
-                          </button>
-                          <button
-                            type="button"
-                            className="pill-btn"
-                            onClick={() => onSearchInService('reddit', band.name)}
-                          >
-                            Reddit
                           </button>
                         </div>
                       </>

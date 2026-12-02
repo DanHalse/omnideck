@@ -108,18 +108,6 @@ export function CommandPalette({
 
     // Direct cross-service search commands whenever user types a query
     if (q.length > 0) {
-      if (q.startsWith('r/')) {
-        list.push({
-          id: 'jump-subreddit',
-          group: 'Direct Jump',
-          title: `Open ${q} in Reddit`,
-          subtitle: `https://www.reddit.com/${q}/`,
-          icon: 'reddit',
-          accentColor: '#FF5414',
-          run: () => onSearchInService('reddit', q),
-        });
-      }
-
       for (const svc of services) {
         list.push({
           id: `search-${svc.id}`,
@@ -382,24 +370,6 @@ export function CommandPalette({
         run: () => onTogglePowerUp('twitchAutoTheater'),
       },
       {
-        id: 'pu-rd-old',
-        group: 'Power-Ups',
-        title: `Reddit Classic (old.reddit.com): ${powerUps.redditUseOldReddit ? 'ON → Switch to Modern' : 'OFF → Switch to Old Reddit'}`,
-        subtitle: 'Toggle between Modern Reddit and Old Reddit instantly',
-        icon: 'reddit',
-        accentColor: '#FF5414',
-        run: () => onTogglePowerUp('redditUseOldReddit'),
-      },
-      {
-        id: 'pu-rd-kbd',
-        group: 'Power-Ups',
-        title: `Reddit RES-Lite Keyboard Nav (J/K/X/C): ${powerUps.redditKeyboardNav ? 'ON → Turn Off' : 'OFF → Turn On'}`,
-        subtitle: 'Navigate posts with J/K, expand with X, open comments with C',
-        icon: 'reddit',
-        accentColor: '#FF5414',
-        run: () => onTogglePowerUp('redditKeyboardNav'),
-      },
-      {
         id: 'pu-au-dock',
         group: 'Power-Ups',
         title: `Audible Docked Cloud Player: ${powerUps.audibleDockCloudPlayer ? 'ON → Turn Off' : 'OFF → Turn On'}`,
@@ -491,7 +461,7 @@ export function CommandPalette({
             ref={inputRef}
             type="text"
             className="palette__input"
-            placeholder="Search YouTube, Spotify, Twitch, Reddit, Audible — or run any command…"
+            placeholder="Search YouTube, Spotify, YouTube Music, Twitch, Audible — or run any command…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {

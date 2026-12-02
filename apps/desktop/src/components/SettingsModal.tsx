@@ -105,7 +105,6 @@ export function SettingsModal({
   const [aiTestResult, setAiTestResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [aiTesting, setAiTesting] = useState(false);
   const [intDraft, setIntDraft] = useState<IntegrationsConfig>(settings.integrations);
-  const [redditKwInput, setRedditKwInput] = useState('');
 
   const pu = settings.powerUps;
 
@@ -465,7 +464,7 @@ export function SettingsModal({
 
                 {renderToggleRow(
                   'Smart Cross-App Link Routing',
-                  'Clicking a YouTube, Spotify, or Twitch link inside Reddit opens it straight in its OmniDeck tab.',
+                  'Clicking a YouTube, Spotify, Twitch, or Audible link inside another app opens it straight in its OmniDeck tab.',
                   settings.smartLinkRouting,
                   () => void onUpdateSettings({ smartLinkRouting: !settings.smartLinkRouting }),
                 )}
@@ -479,7 +478,7 @@ export function SettingsModal({
 
                 {renderToggleRow(
                   'Restore Last Visited Pages on Launch',
-                  'Reopens each service right back to the video, stream, subreddit, or audiobook you left off on.',
+                  'Reopens each service right back to the video, stream, playlist, or audiobook you left off on.',
                   settings.restoreLastPages,
                   () => void onUpdateSettings({ restoreLastPages: !settings.restoreLastPages }),
                 )}
@@ -1106,149 +1105,6 @@ export function SettingsModal({
                       audibleWhisperSyncFlush: !pu.audibleWhisperSyncFlush,
                     }),
                 )}
-              </section>
-
-              {/* Reddit */}
-              <section style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <h3 className="section-label">Reddit (Modern RES Suite)</h3>
-                {renderToggleRow(
-                  'Apollo-Style Color-Coded Comment Depth Bars',
-                  'Adds pastel vertical nesting guides for nested comment threads on both Modern & Old Reddit.',
-                  pu.redditColorDepthLines,
-                  () => void onUpdatePowerUps({ redditColorDepthLines: !pu.redditColorDepthLines }),
-                )}
-                {renderToggleRow(
-                  'Exact Local Timestamps & Visited-Post Dimmer (+ Hide Read)',
-                  'Shows exact local date/time on hover and softly dims threads you already opened with a floating Hide Read toggle.',
-                  pu.redditExactTimestamps,
-                  () => void onUpdatePowerUps({ redditExactTimestamps: !pu.redditExactTimestamps }),
-                )}
-                {renderToggleRow(
-                  'Kill Reddit Video Infinite Scroll Hijack',
-                  'Stops scrolling on a video post from jumping into a TikTok-style video reel instead of comments.',
-                  pu.redditKillVideoScroll,
-                  () => void onUpdatePowerUps({ redditKillVideoScroll: !pu.redditKillVideoScroll }),
-                )}
-                {renderToggleRow(
-                  'Compact Desktop Density',
-                  'Tightens card spacing and widens the desktop feed layout on Modern Reddit.',
-                  pu.redditCompactDensity,
-                  () => void onUpdatePowerUps({ redditCompactDensity: !pu.redditCompactDensity }),
-                )}
-                {renderToggleRow(
-                  'Use Classic Old Reddit (old.reddit.com)',
-                  '1-click switch to redirect Reddit browsing to classic high-density old.reddit.com.',
-                  pu.redditUseOldReddit,
-                  () => void onUpdatePowerUps({ redditUseOldReddit: !pu.redditUseOldReddit }),
-                )}
-                {renderToggleRow(
-                  'Hide "Games on Reddit", Trending & Recommended Feed Injections',
-                  'Strips "Because you visited", "Similar to r/", and Games bloat from Modern Reddit feeds.',
-                  pu.redditHideRecommended,
-                  () => void onUpdatePowerUps({ redditHideRecommended: !pu.redditHideRecommended }),
-                )}
-                {renderToggleRow(
-                  'Floating "Next Top-Level Comment" Jump Button (↓)',
-                  'Apollo / RIF-style floating button on comment threads to hop cleanly to the next parent comment.',
-                  pu.redditNextCommentButton,
-                  () => void onUpdatePowerUps({ redditNextCommentButton: !pu.redditNextCommentButton }),
-                )}
-                {renderToggleRow(
-                  'Hover Image Zoom & Exact Timestamps',
-                  'Hover over post thumbnails for instant full-size image previews and hover relative dates for exact timestamps.',
-                  pu.redditHoverZoom,
-                  () => void onUpdatePowerUps({ redditHoverZoom: !pu.redditHoverZoom }),
-                )}
-                {renderToggleRow(
-                  'Local Color-Coded User Tagger',
-                  'Click the subtle + pill next to any u/username to attach private color-coded tags across Reddit.',
-                  pu.redditUserTagger,
-                  () => void onUpdatePowerUps({ redditUserTagger: !pu.redditUserTagger }),
-                )}
-                {renderToggleRow(
-                  'RES Keyboard Navigation (J / K / X / C)',
-                  'Press J/K to jump between posts, X to expand media, and C to open comments (disabled while typing).',
-                  pu.redditKeyboardNav,
-                  () => void onUpdatePowerUps({ redditKeyboardNav: !pu.redditKeyboardNav }),
-                )}
-                {renderToggleRow(
-                  'Auto-Collapse AutoModerator Comments',
-                  'Automatically collapses pinned AutoModerator boilerplate at the top of threads.',
-                  pu.redditCollapseAutoMod,
-                  () => void onUpdatePowerUps({ redditCollapseAutoMod: !pu.redditCollapseAutoMod }),
-                )}
-                {renderToggleRow(
-                  'Hide Promoted Posts',
-                  'Removes sponsored/promoted cards from Reddit feeds.',
-                  pu.redditHidePromoted,
-                  () => void onUpdatePowerUps({ redditHidePromoted: !pu.redditHidePromoted }),
-                )}
-
-                <div className="setting-row" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}>
-                  <div>
-                    <div className="setting-row__title">Keyword &amp; Subreddit Feed Filter (filteReddit)</div>
-                    <div className="setting-row__desc">
-                      Hide Reddit posts matching any word, spoiler, or <code>r/subreddit</code> across Home and r/all.
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    <input
-                      type="text"
-                      className="text-input"
-                      placeholder="Add keyword or r/subreddit (e.g. spoilers, r/politics)"
-                      value={redditKwInput}
-                      onChange={(e) => setRedditKwInput(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault();
-                          const val = redditKwInput.trim();
-                          if (val && !pu.redditFilteredKeywords.includes(val)) {
-                            void onUpdatePowerUps({
-                              redditFilteredKeywords: [...pu.redditFilteredKeywords, val],
-                            });
-                            setRedditKwInput('');
-                          }
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      className="pill-btn pill-btn--primary"
-                      onClick={() => {
-                        const val = redditKwInput.trim();
-                        if (val && !pu.redditFilteredKeywords.includes(val)) {
-                          void onUpdatePowerUps({
-                            redditFilteredKeywords: [...pu.redditFilteredKeywords, val],
-                          });
-                          setRedditKwInput('');
-                        }
-                      }}
-                    >
-                      Filter
-                    </button>
-                  </div>
-                  {pu.redditFilteredKeywords.length > 0 && (
-                    <div className="np-tag-row">
-                      {pu.redditFilteredKeywords.map((kw) => (
-                        <span key={kw} className="keyword-chip">
-                          <span>{kw}</span>
-                          <button
-                            type="button"
-                            className="keyword-chip__x"
-                            title={`Remove "${kw}"`}
-                            onClick={() =>
-                              void onUpdatePowerUps({
-                                redditFilteredKeywords: pu.redditFilteredKeywords.filter((x) => x !== kw),
-                              })
-                            }
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
               </section>
 
               {/* Spotify */}

@@ -35,11 +35,10 @@ const BLOCKED_DOMAINS = new Set<string>([
   'adservice.google.com',
   'ads.youtube.com',
 
-  // Amazon / Twitch / Reddit / Spotify ad & telemetry networks
+  // Amazon / Audible / Twitch / Spotify ad & telemetry networks
   'amazon-adsystem.com',
   'aax.amazon-adsystem.com',
   'fls-na.amazon.com',
-  'events.redditmedia.com',
   'ads-api.twitter.com',
   'analytics.twitter.com',
   'adeventtracker.spotify.com',

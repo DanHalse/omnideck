@@ -6,7 +6,7 @@ describe('Ad & Tracker Shield request filter', () => {
     expect(shouldBlockNetworkRequest('https://pubads.g.doubleclick.net/gampad/ads', 'xhr')).toBe(true);
     expect(shouldBlockNetworkRequest('https://www.youtube.com/pagead/adview?ai=1', 'xhr')).toBe(true);
     expect(shouldBlockNetworkRequest('https://www.youtube.com/api/stats/ads?v=123', 'ping')).toBe(true);
-    expect(shouldBlockNetworkRequest('https://events.redditmedia.com/v1', 'xhr')).toBe(true);
+    expect(shouldBlockNetworkRequest('https://adeventtracker.spotify.com/v1', 'xhr')).toBe(true);
     expect(shouldBlockNetworkRequest('https://spade.twitch.tv/track', 'xhr')).toBe(true);
     expect(shouldBlockNetworkRequest('https://aax.amazon-adsystem.com/e/dtb/bid', 'xhr')).toBe(true);
   });
@@ -17,8 +17,8 @@ describe('Ad & Tracker Shield request filter', () => {
     expect(shouldBlockNetworkRequest('https://myaccount.google.com/intro', 'xhr')).toBe(false);
     expect(shouldBlockNetworkRequest('https://apis.google.com/js/api.js', 'script')).toBe(false);
     expect(shouldBlockNetworkRequest('https://www.gstatic.com/accounts/static/botguard.js', 'script')).toBe(false);
-    expect(shouldBlockNetworkRequest('https://alb.reddit.com/rp.gif', 'xhr')).toBe(false);
-    expect(shouldBlockNetworkRequest('https://www.reddit.com/svc/shreddit/events', 'xhr')).toBe(false);
+    expect(shouldBlockNetworkRequest('https://www.audible.com/library/titles', 'xhr')).toBe(false);
+    expect(shouldBlockNetworkRequest('https://open.spotify.com/collection/tracks', 'xhr')).toBe(false);
     expect(shouldBlockNetworkRequest('https://www.recaptcha.net/recaptcha/api.js', 'script')).toBe(false);
     expect(shouldBlockNetworkRequest('https://sponsor.ajay.app/api/skipSegments/ab12', 'xhr')).toBe(false);
     expect(shouldBlockNetworkRequest('https://cdn.7tv.app/emote/12345/2x.webp', 'image')).toBe(false);

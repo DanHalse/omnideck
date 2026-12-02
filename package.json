@@ -1,8 +1,8 @@
 {
   "name": "omnideck-monorepo",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
-  "description": "OmniDeck — Cross-platform Desktop (Windows & Linux, Widevine DRM) and Android media hub for YouTube, Twitch, Spotify, YouTube Music, Reddit, and Audible.",
+  "description": "OmniDeck — Cross-platform Desktop (Windows & Linux, Widevine DRM) and Android media hub for YouTube, Twitch, Spotify, YouTube Music, and Audible.",
   "workspaces": [
     "packages/*",
     "apps/*"

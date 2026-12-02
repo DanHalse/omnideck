@@ -73,12 +73,11 @@ const MOBILE_POWER_UP_ITEMS: Array<{ key: keyof PowerUpsConfig; label: string }>
   { key: 'youtubeStartOnSubscriptions', label: 'YT Subs Start' },
   { key: 'youtubeHideEndScreens', label: 'No End Cards' },
   { key: 'audibleDarkMode', label: 'Audible Dark' },
+  { key: 'audibleHideStoreClutter', label: 'No Audible Ads' },
   { key: 'twitchFollowedFirstMobile', label: 'Twitch Followed' },
+  { key: 'twitchAutoClaimPoints', label: 'Twitch +50 Chest' },
   { key: 'spotifyGuardSmartShuffle', label: 'Real Shuffle' },
-  { key: 'redditColorDepthLines', label: 'Reddit Depth Bars' },
-  { key: 'redditHidePromoted', label: 'No Reddit Ads' },
-  { key: 'redditCollapseAutoMod', label: 'Hide AutoMod' },
-  { key: 'redditNextCommentButton', label: 'Next Comment ↓' },
+  { key: 'spotifyHidePodcastsAudiobooks', label: 'Music-Only Spotify' },
 ];
 
 export function ServiceManagerSheet({
